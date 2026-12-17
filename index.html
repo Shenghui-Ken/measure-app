@@ -147,6 +147,7 @@ function autoLayout(){          // 還沒擺放的房間，自動排成一列一
 function missing(r){
   const m=[];
   if(!num(r.L))m.push('長'); if(!num(r.W))m.push('寬'); if(!num(r.H))m.push('天花淨高');
+  ['T','R','B','L'].forEach(w=>{if(!wallHas(r,w)&&!(r.blank&&r.blank[w]))m.push(WALL[w]+'有無門窗梁（沒有就勾「空牆」）')});
   const wallsMiss=['T','R','B','L'].filter(w=>!r.photos.some(p=>p.wall===w)),cornMiss=['tl','tr','br','bl'].filter(w=>!r.photos.some(p=>p.wall===w));
   if(r.photos.length<4)m.push('照片至少4張（目前'+r.photos.length+'）');
   if(wallsMiss.length&&cornMiss.length)wallsMiss.forEach(w=>m.push(WALL[w]+'照片（或四個角落各拍一張）'));
@@ -163,6 +164,15 @@ function missing(r){
     else { if(u.h===''||u.h==null)m.push(nm+'離地高'); if(u.off===''||u.off==null)m.push(nm+'離左') }
   });
   return m;
+}
+const effB=r=>(r.sameB===false&&r.B!==''&&r.B!=null)?r.B:r.L;
+const effLw=r=>(r.sameL===false&&r.Lw!==''&&r.Lw!=null)?r.Lw:r.W;
+const wallHas=(r,w)=>r.openings.some(o=>o.wall===w)||r.beams.some(b=>b.wall===w);
+function warnings(r){
+  const w=[],t=num(r.L),b=num(effB(r)),a=num(r.W),l=num(effLw(r));
+  if(t&&b&&Math.abs(t-b)>2)w.push(`上牆 ${t} 和下牆 ${b} 差 ${Math.abs(t-b)} cm：量錯了？還是有梁柱、管道間凸出？`);
+  if(a&&l&&Math.abs(a-l)>2)w.push(`右牆 ${a} 和左牆 ${l} 差 ${Math.abs(a-l)} cm：量錯了？還是有梁柱、管道間凸出？`);
+  return w;
 }
 const estCount=r=>{let n=Object.values(r.est||{}).filter(Boolean).length;['openings','beams','utils'].forEach(k=>r[k].forEach(o=>n+=Object.values(o.est||{}).filter(Boolean).length));return n};
 
@@ -207,12 +217,28 @@ function renderRoom(m){
   m.innerHTML=`
   <div class="card"><h3>房間</h3>
     <div class="row">${txt('名稱','room',null,'name',r)}</div>
-    <div class="row">${numField('長','room',null,'L',r)}${numField('寬','room',null,'W',r)}${numField('天花淨高','room',null,'H',r)}</div>
+    <div class="row">${numField('上牆長','room',null,'L',r)}${numField('右牆長','room',null,'W',r)}${numField('天花淨高','room',null,'H',r)}</div>
+    <div class="row">
+      ${r.sameB===false?numField('下牆長','room',null,'B',r):`<div class="f"><label>下牆長</label><input disabled value="${esc(r.L)||'同上牆'}"></div>`}
+      <div class="f"><label>&nbsp;</label><button class="b s sm" data-same="B">${r.sameB===false?'改回：同上牆':'同上牆 ✓　改成不同'}</button></div>
+    </div>
+    <div class="row">
+      ${r.sameL===false?numField('左牆長','room',null,'Lw',r):`<div class="f"><label>左牆長</label><input disabled value="${esc(r.W)||'同右牆'}"></div>`}
+      <div class="f"><label>&nbsp;</label><button class="b s sm" data-same="L">${r.sameL===false?'改回：同右牆':'同右牆 ✓　改成不同'}</button></div>
+    </div>
+    ${warnings(r).map(x=>`<p style="color:#b45309;font-size:14px;margin:4px 0">⚠ ${esc(x)}</p>`).join('')}
     <p class="muted">站在門口面向房內：前方＝上牆、右手＝右牆、後方＝下牆、左手＝左牆。距離一律「從牆的起點、順時針」量（上牆從左角往右、右牆從上角往下、下牆從右角往左、左牆從下角往上）。</p>
     <div class="row"><button class="b s sm" id="addNotch">＋ 缺角（L 型房）</button></div>
     ${r.notches.map(n=>`<div class="item"><div class="row">
       ${sel('哪個角','nt',n.id,'corner',n,{tl:'左上',tr:'右上',br:'右下',bl:'左下'})}${numField('缺口寬','nt',n.id,'w',n)}${numField('缺口深','nt',n.id,'d',n)}
       <button class="b r sm" data-del="nt|${n.id}">刪</button></div></div>`).join('')}
+  </div>
+
+  <div class="card"><h3>四面牆有什麼</h3>
+    <p class="muted">方正的房間，上下牆、左右牆長度一樣，所以只要記「哪面牆有門、窗、梁」。什麼都沒有的牆，勾「空牆」。</p>
+    ${['T','R','B','L'].map(w=>{const ops=r.openings.filter(o=>o.wall===w).map(o=>OTYPES[o.type]+(o.w?o.w:'')),bms=r.beams.filter(b=>b.wall===w).map(b=>(b.type==='column'?'柱':'梁')),all=[...ops,...bms];
+      return `<div class="row"><div class="f"><b>${WALL[w]}</b>　${all.length?esc(all.join('、')):'<span class="muted">（還沒記門窗梁）</span>'}</div>
+      <label style="display:flex;align-items:center;gap:6px;font-size:15px;color:#111;margin:0"><input type="checkbox" style="width:22px;height:22px" data-blank="${w}" ${r.blank&&r.blank[w]?'checked':''}>空牆</label></div>`}).join('')}
   </div>
 
   <div class="card"><h3>門窗</h3>
@@ -259,6 +285,7 @@ function renderRoom(m){
 
   <div class="card"><h3>缺漏檢查</h3>
     ${mm.length?`<ul class="miss">${mm.map(x=>`<li>🟡 ${esc(x)}</li>`).join('')}</ul>`:'<p>✅ 都量齊了</p>'}
+    ${warnings(r).map(x=>`<p style="color:#b45309;font-size:14px">⚠ ${esc(x)}</p>`).join('')}
     <div class="row"><button class="b r sm" id="delRoom">刪除這個房間</button></div>
   </div>`;
   bindRoom(m,r);
@@ -281,6 +308,8 @@ function bindRoom(m,r){
   m.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{const [s,i]=b.dataset.del.split('|');
     const k={op:'openings',bm:'beams',ut:'utils',nt:'notches'}[s];r[k]=r[k].filter(x=>x.id!==i);save();render()});
   m.querySelectorAll('[data-preset]').forEach(b=>b.onclick=()=>{const [s,i,f,key]=b.dataset.preset.split('|');const o=target(s,i);o[f]=key==='zero'?'0':S.settings[key];save();render()});
+  m.querySelectorAll('[data-same]').forEach(b=>b.onclick=()=>{const k=b.dataset.same==='B'?'sameB':'sameL';r[k]=r[k]===false?true:false;save();render()});
+  m.querySelectorAll('[data-blank]').forEach(c=>c.onchange=()=>{r.blank=r.blank||{};r.blank[c.dataset.blank]=c.checked;save();render()});
   $('#addNotch').onclick=()=>{r.notches.push({id:uid(),corner:'tl',w:'',d:''});save();render()};
   $('#delRoom').onclick=()=>{if(confirm('確定刪除「'+r.name+'」？（刪掉就找不回來）')){S.rooms=S.rooms.filter(x=>x!==r);save();setTab('rooms')}};
   $('#snap').onclick=()=>$('#file').click();
@@ -469,7 +498,10 @@ async function buildPhotoFiles(){
 }
 function roomLines(r){
   const L=[],e=(o,f)=>(o.est&&o.est[f])?'（估）':'';
-  L.push(`長 ${r.L||'?'}${e(r,'L')}　寬 ${r.W||'?'}${e(r,'W')}　天花淨高 ${r.H||'?'}${e(r,'H')}　(cm)`);
+  L.push(`上牆 ${r.L||'?'}${e(r,'L')}　右牆 ${r.W||'?'}${e(r,'W')}　天花淨高 ${r.H||'?'}${e(r,'H')}　(cm)`);
+  L.push(`下牆 ${effB(r)||'?'}${r.sameB===false?e(r,'B'):'（同上牆）'}　左牆 ${effLw(r)||'?'}${r.sameL===false?e(r,'Lw'):'（同右牆）'}`);
+  warnings(r).forEach(x=>L.push('⚠ '+x));
+  const bl=['T','R','B','L'].filter(w=>r.blank&&r.blank[w]);if(bl.length)L.push('空牆：'+bl.map(w=>WALL[w]).join('、'));
   r.notches.forEach(n=>L.push(`缺角 ${({tl:'左上',tr:'右上',br:'右下',bl:'左下'})[n.corner]}：${n.w}×${n.d}`));
   if(r.openings.length)L.push('— 門窗 —');
   r.openings.forEach(o=>L.push(`${OTYPES[o.type]}｜${WALL[o.wall]}｜寬${o.w||'?'}${e(o,'w')} 高${o.h||'?'}${e(o,'h')} 離地${o.sill||'0'}${e(o,'sill')} 離牆角${o.off||'?'}${e(o,'off')}｜${({in:'向內開',out:'向外開',slide:'拉／推'})[o.swing]}`));
@@ -483,7 +515,7 @@ function roomLines(r){
 async function buildSummaryFiles(){
   const files=[];
   for(const r of S.rooms){
-    const lines=roomLines(r),W=1080,fs=34,lh=50,top=150,sk=360;
+    const lines=roomLines(r).flatMap(t=>{const o=[];for(let i=0;i<t.length;i+=26)o.push((i?'　':'')+t.slice(i,i+26));return o}),W=1080,fs=34,lh=50,top=150,sk=360;
     const cv=document.createElement('canvas');cv.width=W;cv.height=top+sk+30+lines.length*lh+40;
     const ctx=cv.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,W,cv.height);
     ctx.fillStyle='#1f3a5f';ctx.fillRect(0,0,W,110);ctx.fillStyle='#fff';ctx.font='bold 46px sans-serif';ctx.textBaseline='middle';
@@ -498,7 +530,7 @@ async function buildSummaryFiles(){
       ctx.fillText('上',ox+(b.x1-b.x0)*sc/2,oy-14);ctx.fillText('下',ox+(b.x1-b.x0)*sc/2,oy+(b.y1-b.y0)*sc+22);
       ctx.fillText('左',ox-20,oy+(b.y1-b.y0)*sc/2);ctx.fillText('右',ox+(b.x1-b.x0)*sc+20,oy+(b.y1-b.y0)*sc/2);ctx.textAlign='left'}
     ctx.fillStyle='#111';ctx.font=`${fs}px sans-serif`;ctx.textBaseline='top';
-    lines.forEach((t,i)=>{ctx.fillStyle=t.startsWith('—')?'#1f3a5f':'#111';ctx.font=(t.startsWith('—')?'bold ':'')+fs+'px sans-serif';ctx.fillText(t.length>40?t.slice(0,40)+'…':t,30,top+sk+30+i*lh)});
+    lines.forEach((t,i)=>{ctx.fillStyle=t.startsWith('—')?'#1f3a5f':'#111';ctx.font=(t.startsWith('—')?'bold ':'')+fs+'px sans-serif';ctx.fillText(t,30,top+sk+30+i*lh)});
     files.push(new File([await blobOf(cv)],`${safe(S.name)}_${safe(r.name)}_尺寸摘要.jpg`,{type:'image/jpeg'}));
   }
   return files;
@@ -528,7 +560,7 @@ async function buildJsonFile(){
       const item={type:op.type,room:r.name,wall:op.wall,width:+op.w||0,height:+op.h||0,sill:+op.sill||0,offset_from_corner:+op.off||0,swing:op.swing,start:a.map(Math.round),end:c.map(Math.round),at:[Math.round((a[0]+c[0])/2),Math.round((a[1]+c[1])/2)],estimated:op.est||{}};
       openings.push({type:op.type==='slide'?'slide':op.type,at:item.at,width:item.width,label:r.name+OTYPES[op.type]});return item}).filter(Boolean);
     if(o)walls.push({pts:o.map(p=>p.map(Math.round)),closed:true,t:th,room:r.name});
-    rooms.push({name:r.name,length:+r.L||null,width:+r.W||null,ceiling_height:+r.H||null,estimated:r.est||{},notches:r.notches,outline_global:o&&o.map(p=>p.map(Math.round)),
+    rooms.push({name:r.name,length:+r.L||null,width:+r.W||null,wall_lengths:{top:+r.L||null,right:+r.W||null,bottom:+effB(r)||null,left:+effLw(r)||null},blank_walls:r.blank||{},ceiling_height:+r.H||null,estimated:r.est||{},notches:r.notches,outline_global:o&&o.map(p=>p.map(Math.round)),
       openings:ops,beams_columns:r.beams.map(b=>({...b,wall_label:WALL[b.wall]})),utilities:r.utils.map(u=>({...u,kind_label:UKINDS[u.kind],wall_label:WALL[u.wall],measure_note:PLUMB[u.kind]?'離兩面牆的距離(cm)':'離地高量到'+VREF[u.vref||'bottom']+'；離左(面對該牆)量到'+HREF[u.href||'center']})),photos:fn,notes:r.notes});
   });
   const b=allBox();
