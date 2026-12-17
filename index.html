@@ -104,9 +104,22 @@ function toast(t){const e=document.createElement('div');e.className='toast';e.te
 
 /* ============ 幾何 ============ */
 const num = v => (v===''||v==null||isNaN(+v))?null:+v;
+function corners(r){            // 本地四個角 [左上,右上,右下,左下]；上下/左右牆不同長時畫成梯形或四邊形
+  const T=num(r.L),R=num(r.W);if(!T||!R)return null;
+  const B=num(effB(r))||T,Lh=num(effLw(r))||R;
+  if(r.notches.some(n=>num(n.w)&&num(n.d))||(Math.abs(T-B)<=2&&Math.abs(R-Lh)<=2))return [[0,0],[T,0],[T,R],[0,R]];
+  let best=0,bd=1e9;       // 兩條側邊各向內／外斜 φ，找讓下牆長度最接近量到數字的角度
+  for(let i=-600;i<=600;i++){const f=i/600*1.0,sn=Math.sin(f),cs=Math.cos(f);
+    const len=Math.hypot(T-R*sn-Lh*sn,(R-Lh)*cs),d=Math.abs(len-B)+Math.abs(f)*1e-3;if(d<bd){bd=d;best=f}}
+  const sn=Math.sin(best),cs=Math.cos(best);
+  const c=[[0,0],[T,0],[T-R*sn,R*cs],[Lh*sn,Lh*cs]];
+  const mx=Math.min(...c.map(q=>q[0])),my=Math.min(...c.map(q=>q[1]));
+  return c.map(q=>[q[0]-mx,q[1]-my]);
+}
 function outline(r){            // 房間本地座標（cm，y 向下，順時針）
   const L=num(r.L),W=num(r.W); if(!L||!W) return null;
   const nt={}; r.notches.forEach(n=>{if(num(n.w)&&num(n.d)) nt[n.corner]=n});
+  if(!Object.keys(nt).length)return corners(r);
   const P=[];
   const tl=nt.tl,tr=nt.tr,br=nt.br,bl=nt.bl;
   if(tl)P.push([0,+tl.d],[+tl.w,+tl.d],[+tl.w,0]);else P.push([0,0]);
@@ -116,23 +129,35 @@ function outline(r){            // 房間本地座標（cm，y 向下，順時�
   return P;
 }
 function tf(r,p){               // 本地 -> 全域
-  const L=num(r.L),W=num(r.W),pos=r.pos||{x:0,y:0,rot:0,flip:false};
-  let x=p[0]-L/2,y=p[1]-W/2;
+  const o=outline(r),bb=bbox(o),pos=r.pos||{x:0,y:0,rot:0,flip:false};
+  let x=p[0]-(bb.x0+bb.x1)/2,y=p[1]-(bb.y0+bb.y1)/2;
   if(pos.flip)x=-x;
   const a=(pos.rot||0)*Math.PI/2,c=Math.round(Math.cos(a)),s=Math.round(Math.sin(a));
   return [x*c-y*s+pos.x, x*s+y*c+pos.y];
 }
 function gOutline(r){const o=outline(r);return o&&o.map(p=>tf(r,p))}
 function bbox(pts){const xs=pts.map(p=>p[0]),ys=pts.map(p=>p[1]);return {x0:Math.min(...xs),x1:Math.max(...xs),y0:Math.min(...ys),y1:Math.max(...ys)}}
+const WI={T:0,R:1,B:2,L:3};
+function wallPt(c,w,t){          // 沿某面牆（順時針方向）走 t cm 的本地點
+  const i=WI[w],p=c[i],q=c[(i+1)%4],len=Math.hypot(q[0]-p[0],q[1]-p[1])||1;
+  return [p[0]+(q[0]-p[0])*t/len,p[1]+(q[1]-p[1])*t/len,len];
+}
 function openingSeg(r,o){       // 本地座標線段（順時針起算）
-  const L=num(r.L),W=num(r.W),w=num(o.w)||0,off=num(o.off)||0;
-  if(!L||!W)return null;
-  switch(o.wall){
-    case 'T':return [[off,0],[off+w,0]];
-    case 'R':return [[L,off],[L,off+w]];
-    case 'B':return [[L-off,W],[L-off-w,W]];
-    case 'L':return [[0,W-off],[0,W-off-w]];
-  }
+  const c=corners(r);if(!c)return null;
+  const w=num(o.w)||0,off=num(o.off)||0;
+  const a=wallPt(c,o.wall,off),b=wallPt(c,o.wall,off+w);
+  return [[a[0],a[1]],[b[0],b[1]]];
+}
+function beamPoly(r,b){         // 梁／柱的本地多邊形（梁橫跨整個房間；柱是貼牆的方塊）
+  const c=corners(r);if(!c)return null;
+  const w=num(b.w)||0,off=num(b.off)||0,d=num(b.d)||0,i=WI[b.wall];
+  const a=wallPt(c,b.wall,off),e=wallPt(c,b.wall,off+w);
+  const p=c[i],q=c[(i+1)%4],len=a[2],nx=-(q[1]-p[1])/len,ny=(q[0]-p[0])/len;   // 順時針的右手邊＝室內
+  if(b.type==='column'||b.span==='along'){const k=d||w;return [[a[0],a[1]],[e[0],e[1]],[e[0]+nx*k,e[1]+ny*k],[a[0]+nx*k,a[1]+ny*k]]}
+  const opp={T:'B',R:'L',B:'T',L:'R'}[b.wall],j=WI[opp],p2=c[j],q2=c[(j+1)%4],len2=Math.hypot(q2[0]-p2[0],q2[1]-p2[1])||1;
+  const f1=off/len,f2=(off+w)/len;                                  // 對面牆方向相反，位置取 1-f
+  const o1=[p2[0]+(q2[0]-p2[0])*(1-f1),p2[1]+(q2[1]-p2[1])*(1-f1)],o2=[p2[0]+(q2[0]-p2[0])*(1-f2),p2[1]+(q2[1]-p2[1])*(1-f2)];
+  return [[a[0],a[1]],[e[0],e[1]],o2,o1];
 }
 function autoLayout(){          // 還沒擺放的房間，自動排成一列一列
   let x=0,y=0,rowH=0;
@@ -252,8 +277,9 @@ function renderRoom(m){
 
   <div class="card"><h3>梁柱</h3>
     ${r.beams.map(b=>`<div class="item">
-      <div class="row">${sel('類型','bm',b.id,'type',b,{beam:'梁',column:'柱'})}${sel('哪面牆','bm',b.id,'wall',b,WALL)}</div>
-      <div class="row">${numField('寬','bm',b.id,'w',b)}${numField('深／突出','bm',b.id,'d',b)}${numField(b.type==='beam'?'梁底淨高':'高','bm',b.id,'h',b)}${numField('離牆角距離','bm',b.id,'off',b)}</div>
+      <div class="row">${sel('類型','bm',b.id,'type',b,{beam:'梁',column:'柱'})}${sel('從哪面牆量起','bm',b.id,'wall',b,WALL)}</div>
+      ${b.type==='column'?'':`<div class="row">${sel('梁怎麼走','bm',b.id,'span',{span:b.span||'across'},{across:'橫跨到對面牆（畫整條紅虛線）',along:'只貼著這面牆'})}</div>`}
+      <div class="row">${numField('寬（沿牆）','bm',b.id,'w',b)}${numField('深／突出','bm',b.id,'d',b)}${numField(b.type==='beam'?'梁底淨高':'高','bm',b.id,'h',b)}${numField('離牆角距離','bm',b.id,'off',b)}</div>
       <div class="row">${txt('備註','bm',b.id,'note',b)}<button class="b r sm" data-del="bm|${b.id}">刪</button></div></div>`).join('')}
     <div class="chips"><button class="chip" data-add="bm|beam">＋梁</button><button class="chip" data-add="bm|column">＋柱</button></div>
   </div>
@@ -301,7 +327,7 @@ function bindRoom(m,r){
   m.querySelectorAll('[data-est]').forEach(b=>b.onclick=()=>{const [s,i,f]=b.dataset.est.split('|');const o=target(s,i==='null'?null:i);o.est=o.est||{};o.est[f]=!o.est[f];b.classList.toggle('on',o.est[f]);save()});
   m.querySelectorAll('[data-add]').forEach(b=>b.onclick=()=>{const [s,t]=b.dataset.add.split('|');
     if(s==='op')r.openings.push({id:uid(),type:t,wall:'T',swing:t==='slide'?'slide':'in',w:'',h:t==='window'?'':S.settings.door_h,sill:t==='window'?S.settings.window_sill:'0',off:'',est:{}});
-    if(s==='bm')r.beams.push({id:uid(),type:t,wall:'T',w:'',d:'',h:'',off:'',note:'',est:{}});
+    if(s==='bm')r.beams.push({id:uid(),type:t,span:t==='beam'?'across':'along',wall:'T',w:'',d:'',h:'',off:'',note:'',est:{}});
     if(s==='ut'){const hh={outlet:S.settings.outlet_h,switch:S.settings.switch_h,ac:S.settings.ac_h,panel:S.settings.panel_h}[t];
       r.utils.push({id:uid(),kind:t,wall:'T',h:hh==null?'':hh,vref:S.settings.def_vref,off:'',href:S.settings.def_href,m1w:'B',m1:'',m2w:'L',m2:'',note:'',est:{}})}
     save();render()});
@@ -415,6 +441,9 @@ function drawPlan(){
     // 門窗
     r.openings.forEach(op=>{const sg=openingSeg(r,op);if(!sg)return;const a=tf(r,sg[0]),c=tf(r,sg[1]);
       out+=`<line x1="${a[0]}" y1="${a[1]}" x2="${c[0]}" y2="${c[1]}" stroke="${op.type==='window'?'#0891b2':'#ea580c'}" stroke-width="${6/pv.s}" stroke-linecap="butt"/>`});
+    r.beams.forEach(bm=>{const bp=beamPoly(r,bm);if(!bp)return;const g=bp.map(q=>tf(r,q));
+      out+=`<polygon points="${g.map(q=>q.join(',')).join(' ')}" fill="rgba(220,38,38,.10)" stroke="#dc2626" stroke-width="${3/pv.s}" stroke-dasharray="${10/pv.s} ${6/pv.s}"/>`;
+      const mx=(g[0][0]+g[2][0])/2,my=(g[0][1]+g[2][1])/2;out+=`<text x="${mx}" y="${my}" font-size="${fs*.8}" fill="#b91c1c" text-anchor="middle" dominant-baseline="middle" style="paint-order:stroke;stroke:#fff;stroke-width:${3/pv.s}px">${bm.type==='column'?'柱':'梁'}${num(bm.h)?' '+bm.h:''}</text>`});
     const cx=(b.x0+b.x1)/2,cy=(b.y0+b.y1)/2;
     out+=`<text x="${cx}" y="${cy}" font-size="${fs*1.15}" font-weight="700" text-anchor="middle" fill="#0f172a">${esc(r.name)}</text><text x="${cx}" y="${cy+fs*1.4}" font-size="${fs*.9}" text-anchor="middle" fill="#475569">${r.L}×${r.W}</text></g>`;
   });
@@ -526,6 +555,7 @@ async function buildSummaryFiles(){
       const P=p=>[ox+(p[0]-b.x0)*sc,oy+(p[1]-b.y0)*sc];
       ctx.beginPath();o.forEach((p,i)=>{const q=P(p);i?ctx.lineTo(q[0],q[1]):ctx.moveTo(q[0],q[1])});ctx.closePath();ctx.fillStyle='#f1f5f9';ctx.fill();ctx.lineWidth=4;ctx.strokeStyle='#334155';ctx.stroke();
       r.openings.forEach(op=>{const sg=openingSeg(r,op);if(!sg)return;const a=P(sg[0]),c=P(sg[1]);ctx.beginPath();ctx.moveTo(a[0],a[1]);ctx.lineTo(c[0],c[1]);ctx.lineWidth=10;ctx.strokeStyle=op.type==='window'?'#0891b2':'#ea580c';ctx.stroke()});
+      r.beams.forEach(bm=>{const bp=beamPoly(r,bm);if(!bp)return;ctx.beginPath();bp.forEach((q,i)=>{const z=P(q);i?ctx.lineTo(z[0],z[1]):ctx.moveTo(z[0],z[1])});ctx.closePath();ctx.setLineDash([16,10]);ctx.lineWidth=5;ctx.strokeStyle='#dc2626';ctx.stroke();ctx.setLineDash([])});
       ctx.fillStyle='#64748b';ctx.font='26px sans-serif';ctx.textAlign='center';
       ctx.fillText('上',ox+(b.x1-b.x0)*sc/2,oy-14);ctx.fillText('下',ox+(b.x1-b.x0)*sc/2,oy+(b.y1-b.y0)*sc+22);
       ctx.fillText('左',ox-20,oy+(b.y1-b.y0)*sc/2);ctx.fillText('右',ox+(b.x1-b.x0)*sc+20,oy+(b.y1-b.y0)*sc/2);ctx.textAlign='left'}
@@ -545,10 +575,11 @@ async function buildPlanFile(){
   S.rooms.forEach(r=>{const o=gOutline(r);if(!o)return;
     ctx.beginPath();o.forEach((p,i)=>{const q=P(p);i?ctx.lineTo(q[0],q[1]+40):ctx.moveTo(q[0],q[1]+40)});ctx.closePath();ctx.fillStyle='#f8fafc';ctx.fill();ctx.lineWidth=5;ctx.strokeStyle='#334155';ctx.stroke();
     r.openings.forEach(op=>{const sg=openingSeg(r,op);if(!sg)return;const a=P(tf(r,sg[0])),c=P(tf(r,sg[1]));ctx.beginPath();ctx.moveTo(a[0],a[1]+40);ctx.lineTo(c[0],c[1]+40);ctx.lineWidth=11;ctx.strokeStyle=op.type==='window'?'#0891b2':'#ea580c';ctx.stroke()});
+    r.beams.forEach(bm=>{const bp=beamPoly(r,bm);if(!bp)return;ctx.beginPath();bp.forEach((q,i)=>{const z=P(tf(r,q));i?ctx.lineTo(z[0],z[1]+40):ctx.moveTo(z[0],z[1]+40)});ctx.closePath();ctx.setLineDash([18,10]);ctx.lineWidth=5;ctx.strokeStyle='#dc2626';ctx.stroke();ctx.setLineDash([])});
     for(let i=0;i<o.length;i++){const p=o[i],q=o[(i+1)%o.length],len=Math.round(Math.hypot(q[0]-p[0],q[1]-p[1])),m=P([(p[0]+q[0])/2,(p[1]+q[1])/2]);
       ctx.font='bold 26px sans-serif';ctx.textAlign='center';ctx.lineWidth=7;ctx.strokeStyle='#fff';ctx.strokeText(len,m[0],m[1]+40);ctx.fillStyle='#475569';ctx.fillText(len,m[0],m[1]+40)}
     const bb=bbox(o),c=P([(bb.x0+bb.x1)/2,(bb.y0+bb.y1)/2]);ctx.fillStyle='#0f172a';ctx.font='bold 36px sans-serif';ctx.fillText(r.name,c[0],c[1]+40);ctx.textAlign='left'});
-  ctx.fillStyle='#64748b';ctx.font='24px sans-serif';ctx.fillText('示意圖：位置為手動拼合，尺寸單位 cm，僅供核對。橘＝門，藍＝窗。',30,H-24);
+  ctx.fillStyle='#64748b';ctx.font='24px sans-serif';ctx.fillText('示意圖：位置為手動拼合，尺寸單位 cm，僅供核對。橘＝門，藍＝窗，紅虛線＝梁柱。',30,H-24);
   return [new File([await blobOf(cv)],`${safe(S.name)}_平面示意圖.jpg`,{type:'image/jpeg'})];
 }
 async function buildJsonFile(){
