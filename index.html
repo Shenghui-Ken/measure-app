@@ -216,7 +216,7 @@ const estCount=r=>{let n=Object.values(r.est||{}).filter(Boolean).length;['openi
 function setTab(t,room){const _d=document.querySelector('#sheet');if(_d)_d.style.display='none';view.tab=t;view.room=room||null;document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.tab===t&&!room));render()}
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>setTab(b.dataset.tab));
 $('#back').onclick=()=>setTab('rooms');
-function render(){
+function render(){const _nv=document.querySelector('nav');if(_nv)_nv.style.display=(view.tab==='sketch'&&!view.room)?'none':'';
   const m=$('#main');$('#back').style.display=view.room?'':'none';
   if(view.room){m.style.padding='';m.style.overflow='';renderRoom(m);return}
   $('#hdrR').innerHTML='';m.style.padding='';m.style.overflow='';
@@ -615,35 +615,40 @@ const SP=p=>[(p[0]-sk.v.x)*sk.v.s,(p[1]-sk.v.y)*sk.v.s];
 const SW=(x,y)=>[sk.v.x+x/sk.v.s,sk.v.y+y/sk.v.s];
 function renderSketch(m){
   const s=P3();if(sk.sheet>=s.sheets.length)sk.sheet=-1;
-  $('#title').textContent=sk.sheet<0?'丈量圖':'自由圖：'+curSheet().name;
-  $('#hdrR').innerHTML='<button id="skUndo">↶ 復原</button>';$('#skUndo').onclick=skUndo;
-  m.style.padding='0 0 '+(($('nav').offsetHeight||50))+'px';m.style.overflow='hidden';
+  $('#title').textContent=sk.sheet<0?'丈量圖':curSheet().name;
+  $('#hdrR').innerHTML='<button id="skUndo">↶</button> <button id="skEx">匯出</button> <button id="skSet">⚙</button>';
+  $('#skUndo').onclick=skUndo;$('#skEx').onclick=()=>setTab('export');$('#skSet').onclick=()=>setTab('set');
+  m.style.padding='0';m.style.overflow='hidden';
   m.innerHTML=`<div style="display:flex;flex-direction:column;height:100%">
-    <div class="chips" style="margin:0;padding:5px 6px;background:#e2e8f0;flex-wrap:nowrap;overflow-x:auto">
-      <button class="chip" data-sh="-1" style="white-space:nowrap;${sk.sheet<0?ON:''}">丈量圖</button>
-      ${s.sheets.map((x,i)=>`<button class="chip" data-sh="${i}" style="white-space:nowrap;${sk.sheet===i?ON:''}">${esc(x.name)}</button>`).join('')}
-      <button class="chip" id="shAdd" style="white-space:nowrap">＋複製成自由圖</button></div>
+    <div class="chips" style="margin:0;padding:4px 6px;background:#e2e8f0;flex-wrap:nowrap;overflow-x:auto;gap:5px">
+      ${sk.sheet<0?[['draw','✏ 畫牆'],['beam','樑'],['photo','拍照']].map(([k,v])=>`<button class="chip" data-skm="${k}" style="white-space:nowrap;${sk.tool===k?ON:''}">${v}</button>`).join('')+'<span style="border-left:1px solid #94a3b8;margin:0 2px"></span>':''}
+      <button class="chip" data-sh="-1" style="white-space:nowrap;${sk.sheet<0?'background:#0f766e;color:#fff':''}">丈量圖</button>
+      ${s.sheets.map((x,i)=>`<button class="chip" data-sh="${i}" style="white-space:nowrap;${sk.sheet===i?'background:#0f766e;color:#fff':''}">${esc(x.name)}</button>`).join('')}
+      <button class="chip" id="shAdd" style="white-space:nowrap">＋自由圖</button></div>
     <div id="skCv" style="flex:1;min-height:0;background:#fff;position:relative;touch-action:none;overflow:hidden">
-      <svg id="skSvg" width="100%" height="100%"></svg>
-      <div style="position:absolute;right:6px;top:6px;display:flex;flex-direction:column;gap:5px">
+      <svg id="skSvg" width="100%" height="100%" style="position:absolute;inset:0"></svg>
+      <div style="position:absolute;right:6px;top:6px;display:flex;flex-direction:column;gap:5px;opacity:.9">
         <button class="chip" id="skZi">＋</button><button class="chip" id="skZo">－</button><button class="chip" id="skFit">全圖</button></div>
-      <div id="skHint" style="position:absolute;left:6px;top:6px;right:64px;font-size:12.5px;color:#334155;background:#ffffffd8;border-radius:8px;padding:3px 7px"></div></div>
-    ${sk.sheet<0?`<div class="chips" style="margin:0;padding:5px 6px 0;background:#f8fafc">${[['draw','畫牆門窗'],['beam','畫樑'],['photo','拍照']].map(([k,v])=>`<button class="chip" data-skm="${k}" style="${sk.tool===k?ON:''}">${v}</button>`).join('')}</div>`:''}
-    <div id="skP" style="background:#f8fafc;padding:5px 6px"></div></div>`;
-  m.querySelectorAll('[data-skm]').forEach(b=>b.onclick=()=>{sk.tool=b.dataset.skm;sk.b1=null;sk.awaitStart=false;hideSheet(true);renderSketch(m)});
-  m.querySelectorAll('[data-sh]').forEach(b=>b.onclick=()=>{sk.sheet=+b.dataset.sh;hideSheet(true);renderSketch(m)});
+      <div id="skHint" style="position:absolute;left:6px;top:6px;right:64px;font-size:12px;color:#334155;background:#ffffffe0;border-radius:8px;padding:3px 7px;transition:opacity .4s;pointer-events:none"></div>
+      <div id="skP" style="position:absolute;left:0;right:0;bottom:0"></div></div></div>`;
+  m.querySelectorAll('[data-skm]').forEach(b=>b.onclick=()=>{sk.tool=b.dataset.skm;sk.b1=null;sk.awaitStart=false;sk.pad=false;hideSheet(true);renderSketch(m)});
+  m.querySelectorAll('[data-sh]').forEach(b=>b.onclick=()=>{sk.sheet=+b.dataset.sh;sk.pad=false;hideSheet(true);renderSketch(m)});
   $('#shAdd').onclick=()=>{if(!s.chains.length)return toast('先畫好丈量圖再複製');const nm=prompt('這張自由圖的名稱',s.sheets.length?'自由圖'+(s.sheets.length+1):'天花圖');if(!nm)return;skPush();s.sheets.push({id:uid(),name:nm,strokes:[],stamps:[]});sk.sheet=s.sheets.length-1;save();renderSketch(m)};
   $('#skZi').onclick=()=>skZoom(1.4);$('#skZo').onclick=()=>skZoom(1/1.4);$('#skFit').onclick=()=>{skFit();skDraw()};
   skBindCanvas();
   if(!sk.v)sk.v={s:.5,x:-100,y:-100};sk.needFit=sk.needFit||!sk.fitted;skPanel();
   const fitDraw=()=>{if(sk.needFit&&$('#skCv')&&$('#skCv').clientWidth){skFit();sk.needFit=false;sk.fitted=true}skDraw()};setTimeout(fitDraw,0);requestAnimationFrame(fitDraw);
 }
-function skFit(){const el=$('#skCv'),b=skBox(),W=el?el.clientWidth:0,H=el?el.clientHeight:0,pd=50;
-  if(!W||!H){sk.needFit=true;return}
-  const s=Math.min((W-pd*2)/Math.max(150,b.x1-b.x0),(H-pd*2)/Math.max(150,b.y1-b.y0),2);
-  sk.v={s,x:(b.x0+b.x1)/2-W/2/s,y:(b.y0+b.y1)/2-H/2/s}}
+function skFit(){const el=$('#skCv');if(!el||!el.clientWidth){sk.needFit=true;return}fitView([])}
 function skZoom(k,cx,cy){const el=$('#skCv');cx=cx??el.clientWidth/2;cy=cy??el.clientHeight/2;const w=SW(cx,cy);sk.v.s=Math.max(.05,Math.min(6,sk.v.s*k));sk.v.x=w[0]-cx/sk.v.s;sk.v.y=w[1]-cy/sk.v.s;skDraw()}
-function ensureVisible(){const pp=penPt(),el=$('#skCv');if(!pp||!el)return;const a=SP(pp);if(a[0]<25||a[1]<25||a[0]>el.clientWidth-25||a[1]>el.clientHeight-25)skFit()}
+function ensureVisible(){const pp=penPt(),el=$('#skCv');if(!pp||!el||!sk.v)return;
+  const pb=($('#skP')&&$('#skP').offsetHeight)||0,W=el.clientWidth,H=el.clientHeight-pb,l=+sk.kp||0,dv=sk.dir&&DIRV[sk.dir],tip=dv&&l?[pp[0]+dv[0]*l,pp[1]+dv[1]*l]:pp;
+  const ok=p=>{const a=SP(p);return a[0]>30&&a[1]>40&&a[0]<W-30&&a[1]<H-30};
+  if(ok(pp)&&ok(tip))return;
+  fitView([tip]);skDraw()}
+function fitView(extra){const el=$('#skCv');if(!el)return;const pb=($('#skP')&&$('#skP').offsetHeight)||0,W=el.clientWidth,H=el.clientHeight-pb;if(!W||H<50)return;
+  const b0=skBox(),b=bbox([[b0.x0,b0.y0],[b0.x1,b0.y1],...(extra||[])]),sc=Math.min((W-70)/Math.max(150,b.x1-b.x0),(H-90)/Math.max(150,b.y1-b.y0),W/450);
+  sk.v={s:sc,x:(b.x0+b.x1)/2-W/2/sc,y:(b.y0+b.y1)/2-(H/2+15)/sc}}
 function skDraw(){const svg=$('#skSvg'),el=$('#skCv');if(!svg||!el||!sk.v)return;svg.innerHTML=skSVG(el.clientWidth,el.clientHeight,sk.v,{sheet:sk.sheet});
   const hh=$('#skHint');if(!hh)return;const s=P3(),pc=s.pen&&cById(s.pen);let h;
   if(sk.sheet>=0)h='觸控筆畫線；手指拖曳移動、兩指縮放。選「印章」點一下就蓋，會自動計數。';
@@ -654,13 +659,13 @@ function skDraw(){const svg=$('#skSvg'),el=$('#skCv');if(!svg||!el||!sk.v)return
   else if(!s.chains.length)h='先按方向（↑↓←→），再打長度，再按下一個方向，上一段就自動畫好。';
   else if(pc){const g=gapOf(pc);h=pc.steps.length>=2?`離起點還差：橫 ${Math.abs(g[0])}、直 ${Math.abs(g[1])}。量到門窗先選「門」「窗」。`:'紅點是目前位置。量到門窗，先選「門」「窗」再畫。'}
   else h='點任何一段可改數字；點空間中間可命名、填高度。按「新起點」畫下一間。';
-  hh.textContent=h}
+  if(hh.textContent!==h){hh.textContent=h;hh.style.opacity=1;clearTimeout(sk.hintT);sk.hintT=setTimeout(()=>{const x=$('#skHint');if(x)x.style.opacity=0},5000)}}
 
 /* --- 觸控：手指平移／縮放；觸控筆在自由圖上畫線 --- */
 function skBindCanvas(){
   const el=$('#skCv');const ptrs=new Map();let pan=null,pinch=null,moved=false,stroke=null;
   const W=e=>{const r=el.getBoundingClientRect();return SW(e.clientX-r.left,e.clientY-r.top)};
-  el.onpointerdown=e=>{if(e.target.closest('button'))return;try{el.setPointerCapture(e.pointerId)}catch(_){}moved=false;
+  el.onpointerdown=e=>{if(e.target.closest('button')||e.target.closest('#skP'))return;try{el.setPointerCapture(e.pointerId)}catch(_){}moved=false;
     if(sk.sheet>=0&&sk.stool==='pen'&&!ptrs.size&&(e.pointerType==='pen'||e.pointerType==='mouse'||sk.finger)){
       const pe=document.createElementNS('http://www.w3.org/2000/svg','path');pe.setAttribute('stroke',sk.penc);pe.setAttribute('stroke-width','3');pe.setAttribute('fill','none');pe.setAttribute('stroke-linecap','round');pe.setAttribute('stroke-linejoin','round');$('#skSvg').appendChild(pe);
       stroke={id:e.pointerId,pts:[W(e).map(r1)],el:pe};return}
@@ -704,6 +709,7 @@ function skTap(w){
 /* --- 鍵盤：先方向、再數字、按下一個方向自動完成上一段 --- */
 function skPanel(){
   const p=$('#skP');if(!p)return;const s=P3();
+  const other=sk.sheet>=0||sk.tool!=='draw';p.style.cssText='position:absolute;left:0;right:0;bottom:0;'+(other?'background:#f8fafcf2;border-top:1px solid #cbd5e1;padding:6px 6px calc(6px + env(safe-area-inset-bottom))':'');
   if(sk.sheet>=0){const sh=curSheet(),cnt={};sh.stamps.forEach(m=>cnt[m.k]=(cnt[m.k]||0)+1);
     p.innerHTML=`<div class="chips" style="margin-bottom:5px">${[['pen','✏ 筆'],['stamp','◉ 印章'],['erase','⌫ 擦掉']].map(([k,v])=>`<button class="chip" data-stl="${k}" style="${sk.stool===k?ON:''}">${v}</button>`).join('')}
         ${sk.stool==='pen'?PENC.map(c=>`<button class="chip" data-pc="${c}" style="background:${c};width:34px;${sk.penc===c?'outline:3px solid #f59e0b':''}">&nbsp;</button>`).join(''):''}</div>
@@ -720,19 +726,33 @@ function skPanel(){
     return}
   if(sk.tool==='beam'){p.innerHTML=`<p class="muted" style="margin:0">點牆上樑的一端，再點對面牆。之後填樑寬、樑下高度。目前 ${s.beams.length} 支樑。</p>`;return}
   if(sk.tool==='photo'){p.innerHTML=`<p class="muted" style="margin:0">點圖上你站的位置拍照；照片上可直接寫尺寸（分寬／深／高）。已拍 ${s.photos.length} 張。</p>`;return}
-  if(sk.kbHide){p.innerHTML=`<div class="chips" style="margin:0"><button class="chip" id="kbShow" style="${ON}">⌨ 打開鍵盤</button><span class="muted" style="align-self:center">（收起時圖比較大，方便看和點）</span></div>`;$('#kbShow').onclick=()=>{sk.kbHide=false;renderSketch($('#main'))};return}
-  const key=(k,l=k,st='')=>`<button class="b s" data-k="${k}" style="padding:0;min-height:40px;font-size:20px;${st}">${l}</button>`,AR='background:#1f3a5f;color:#fff';
-  const disp=sk.dir?`<b style="color:${SCOL[sk.kind]}">${DIRA[sk.dir]}${sk.kind!=='wall'?' '+SKIND[sk.kind]:''}</b> ${sk.kp||'<span class="muted" style="font-size:14px">打長度</span>'}`:'<span class="muted" style="font-size:14px">先按方向 ↑↓←→</span>';
-  p.innerHTML=`${sk.ins?`<div class="row" style="margin-bottom:4px;background:#fef3c7;border-radius:8px;padding:4px 8px"><span style="flex:1;font-size:13px">插入模式（接在黃色那段後面）</span><button class="chip" data-k="endins">結束插入</button></div>`:''}
-    <div class="chips" style="margin-bottom:4px;flex-wrap:nowrap">${Object.entries(SKIND).map(([k,v])=>`<button class="chip" data-kd="${k}" style="${sk.kind===k?'background:'+SCOL[k]+';color:#fff':''}">${v}</button>`).join('')}<div style="flex:1"></div><button class="chip" data-k="kbhide">⌄ 收起</button><button class="chip" data-k="close" style="background:#dcfce7;color:#166534">閉合</button></div>
-    <div class="row" style="margin-bottom:4px;flex-wrap:nowrap"><div style="flex:1;font-size:22px;font-weight:700;background:#fff;border:2px solid #1f3a5f;border-radius:10px;padding:2px 10px;min-height:40px;display:flex;align-items:center;gap:6px">${disp}${sk.est?'<span style="color:#b45309;font-size:15px">估</span>':''}</div>
-      <button class="b s sm" data-k="est" style="${sk.est?'background:#f59e0b;color:#fff':''}">估</button><button class="b g sm" data-k="ok" style="min-width:52px">✓</button></div>
-    <div style="display:grid;grid-template-columns:repeat(3,1fr) 1.15fr;gap:4px">
-      ${key('7')}${key('8')}${key('9')}${key('U','↑',AR)}${key('4')}${key('5')}${key('6')}${key('L','←',AR)}${key('1')}${key('2')}${key('3')}${key('R','→',AR)}${key('back','⌫')}${key('0')}${key('.')}${key('D','↓',AR)}</div>
-    <div class="chips" style="margin:4px 0 0"><button class="chip" data-k="custom">自訂：斜線／角度／弧形</button><button class="chip" data-k="new">新起點</button><button class="chip" data-k="rect">快速矩形</button></div>`;
+  const BAR='background:#f8fafcf2;border-top:1px solid #cbd5e1;box-shadow:0 -3px 10px #0001;padding:6px;padding-bottom:calc(6px + env(safe-area-inset-bottom))';
+  if(!sk.pad){
+    const pend=sk.dir&&sk.kp?`<div style="font-size:13px;margin-bottom:4px;color:#334155">待完成：${DIRA[sk.dir]} ${SKIND[sk.kind]} ${sk.kp}（按方向繼續，或 ✓）</div>`:'';
+    p.innerHTML=`<div style="${BAR}">${sk.ins?`<div class="row" style="margin-bottom:4px;background:#fef3c7;border-radius:8px;padding:3px 8px"><span style="flex:1;font-size:13px">插入模式（接在黃色那段後面）</span><button class="chip" data-k="endins">結束</button></div>`:''}${pend}
+      <div style="display:flex;gap:5px">${['L','U','D','R'].map(d=>`<button class="b" data-k="${d}" style="flex:1;min-height:46px;font-size:22px;padding:0">${DIRA[d]}</button>`).join('')}
+      <button class="b s" data-k="close" style="min-height:46px;padding:0 10px;background:#dcfce7;color:#166534;font-size:15px">閉合</button>
+      <button class="b s" data-k="more" style="min-height:46px;padding:0 12px;font-size:20px">⋯</button></div></div>`;
+  }else{
+    const key=(k,l=k,st='')=>`<button class="b s" data-k="${k}" style="padding:0;min-height:40px;font-size:20px;${st}">${l}</button>`,AR='background:#1f3a5f;color:#fff';
+    const disp=`<b style="color:${SCOL[sk.kind]}">${sk.dir?DIRA[sk.dir]:''}${sk.kind!=='wall'?' '+SKIND[sk.kind]:''}</b> ${sk.kp||'<span class="muted" style="font-size:14px">打長度 cm</span>'}`;
+    p.innerHTML=`<div style="${BAR}">
+      <div class="chips" style="margin-bottom:4px;flex-wrap:nowrap">${Object.entries(SKIND).map(([k,v])=>`<button class="chip" data-kd="${k}" style="padding:6px 11px;${sk.kind===k?'background:'+SCOL[k]+';color:#fff':''}">${v}</button>`).join('')}<div style="flex:1"></div><button class="chip" data-k="est" style="${sk.est?'background:#f59e0b;color:#fff':''}">估</button><button class="chip" data-k="pclose">⌄ 收</button></div>
+      <div class="row" style="margin-bottom:4px;flex-wrap:nowrap"><div style="flex:1;font-size:22px;font-weight:700;background:#fff;border:2px solid #1f3a5f;border-radius:10px;padding:0 10px;min-height:40px;display:flex;align-items:center;gap:6px">${disp}${sk.est?'<span style="color:#b45309;font-size:15px">估</span>':''}</div>
+        <button class="b g sm" data-k="ok" style="min-width:64px;min-height:40px">✓ 完成</button></div>
+      <div style="display:grid;grid-template-columns:repeat(3,1fr) 1.15fr;gap:4px">
+        ${key('7')}${key('8')}${key('9')}${key('U','↑',AR)}${key('4')}${key('5')}${key('6')}${key('L','←',AR)}${key('1')}${key('2')}${key('3')}${key('R','→',AR)}${key('back','⌫')}${key('0')}${key('.')}${key('D','↓',AR)}</div></div>`;
+  }
   p.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>skKey(b.dataset.k));
   p.querySelectorAll('[data-kd]').forEach(b=>b.onclick=()=>{const nk=b.dataset.kd;if(sk.dir&&sk.kp){if(nk===sk.kind)return;commitStep(sk.dir)}sk.kind=nk;skRefresh()});
 }
+function moreSheet(){sheet(`<h3 style="margin:0 0 8px">更多</h3><div style="display:flex;flex-direction:column;gap:6px">
+    <button class="b s" data-m="new">新起點（畫下一間：點牆角、牆或門）</button>
+    <button class="b s" data-m="rect">快速矩形（只填 X、Y）</button>
+    <button class="b s" data-m="custom">自訂：斜線／角度／弧形</button>
+    ${sk.ins?'<button class="b s" data-m="endins">結束插入模式</button>':''}
+    <button class="b s sm" id="shOk">關閉</button></div>`,d=>{d.querySelector('#shOk').onclick=()=>hideSheet();
+  d.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{hideSheet(true);skKey(b.dataset.m)})})}
 function ensurePen(){const s=P3();if(sk.ins)return cById(sk.ins.c);let c=s.pen&&cById(s.pen);if(c)return c;
   if(!s.chains.length){c={id:uid(),start:[0,0],steps:[]};s.chains.push(c);s.pen=c.id;return c}
   toast('先按「新起點」，點圖上的角落、牆或門');return null}
@@ -752,9 +772,10 @@ function skKey(k){const s=P3();
   if(/^[0-9.]$/.test(k)){if(!sk.dir)return toast('先按方向（↑↓←→）');if(sk.kp.length<6)sk.kp+=k;return skRefresh()}
   if(k==='back'){sk.kp=sk.kp.slice(0,-1);return skRefresh()}
   if(k==='est'){sk.est=!sk.est;return skPanel()}
-  if(k==='ok'){if(!commitStep())toast(sk.dir?'先打長度':'先按方向再打長度');return}
-  if(DIRV[k]){if(sk.dir&&sk.kp){commitStep(k);return}sk.dir=k;return skRefresh()}
-  if(k==='kbhide'){sk.kbHide=true;renderSketch($('#main'));return}
+  if(k==='ok'){if(!sk.kp){sk.pad=false;sk.dir=null;return skRefresh()}const was=sk.pad;sk.pad=false;if(!commitStep()){sk.pad=was;toast('先打長度');return}skRefresh();return}
+  if(DIRV[k]){const opening=!sk.pad;sk.pad=true;if(sk.dir&&sk.kp){commitStep(k)}else{sk.dir=k;skRefresh()}if(opening)setTimeout(ensureVisible,0);else ensureVisible();return}
+  if(k==='pclose'){sk.pad=false;return skRefresh()}
+  if(k==='more')return moreSheet();
   if(k==='endins'){sk.ins=null;sk.pick=null;return skRefresh()}
   if(sk.dir&&sk.kp)commitStep();
   if(k==='close'){const c=sk.ins?cById(sk.ins.c):(s.pen&&cById(s.pen));if(!c)return toast('目前沒有正在畫的空間；要處理已閉合的空間，點它的任一段');return gapSheet(c)}
@@ -836,7 +857,7 @@ function gapSheet(c){const [gx,gy]=gapOf(c),d=Math.hypot(gx,gy);
       if(!ok)return;c.steps.forEach(syncLinks);save();
       if(k==='keep'){c.closed=true;finishClose(c);return}
       finishClose(c);toast(k==='add'?'已補牆接回（補的牆標「估」）':'已閉合')})})}
-function finishClose(c){const s=P3();c.closed=true;if(s.pen===c.id)s.pen=null;sk.dir=null;sk.kp='';sk.ins=null;save();hideSheet(true);skRefresh();if(!c.name)roomSheet(c)}
+function finishClose(c){const s=P3();c.closed=true;sk.pad=false;if(s.pen===c.id)s.pen=null;sk.dir=null;sk.kp='';sk.ins=null;save();hideSheet(true);skRefresh();if(!c.name)roomSheet(c)}
 
 /* --- 空間：命名、天花高度 --- */
 function roomSheet(c){sk.pick=null;c.est=c.est||{};if(!c.h&&P3().last.room_h)c.h=P3().last.room_h;
