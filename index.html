@@ -620,6 +620,9 @@ function renderSketch(m){
   $('#skUndo').onclick=skUndo;$('#skEx').onclick=()=>setTab('export');$('#skSet').onclick=()=>setTab('set');
   m.style.padding='0';m.style.overflow='hidden';
   m.innerHTML=`<div style="display:flex;flex-direction:column;height:100%">
+    <button id="skInfo" style="display:flex;align-items:center;gap:8px;border:0;border-bottom:1px solid #cbd5e1;background:#fff;padding:7px 10px;text-align:left;font-size:15px;width:100%">
+      <span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">📍 ${S.name?`<b>${esc(S.name)}</b>`:'<span style="color:#94a3b8">點這裡寫丈量地點</span>'}</span>
+      <span style="color:#334155;white-space:nowrap">📅 ${esc(S.date||'')}${S.time?' '+esc(S.time):''}</span><span style="color:#94a3b8">✎</span></button>
     <div class="chips" style="margin:0;padding:4px 6px;background:#e2e8f0;flex-wrap:nowrap;overflow-x:auto;gap:5px">
       ${sk.sheet<0?[['draw','✏ 畫牆'],['beam','樑'],['photo','拍照']].map(([k,v])=>`<button class="chip" data-skm="${k}" style="white-space:nowrap;${sk.tool===k?ON:''}">${v}</button>`).join('')+'<span style="border-left:1px solid #94a3b8;margin:0 2px"></span>':''}
       <button class="chip" data-sh="-1" style="white-space:nowrap;${sk.sheet<0?'background:#0f766e;color:#fff':''}">丈量圖</button>
@@ -635,6 +638,7 @@ function renderSketch(m){
   m.querySelectorAll('[data-sh]').forEach(b=>b.onclick=()=>{sk.sheet=+b.dataset.sh;sk.pad=false;hideSheet(true);renderSketch(m)});
   $('#shAdd').onclick=()=>{if(!s.chains.length)return toast('先畫好丈量圖再複製');const nm=prompt('這張自由圖的名稱',s.sheets.length?'自由圖'+(s.sheets.length+1):'天花圖');if(!nm)return;skPush();s.sheets.push({id:uid(),name:nm,strokes:[],stamps:[]});sk.sheet=s.sheets.length-1;save();renderSketch(m)};
   $('#skZi').onclick=()=>skZoom(1.4);$('#skZo').onclick=()=>skZoom(1/1.4);$('#skFit').onclick=()=>{skFit();skDraw()};
+  $('#skInfo').onclick=infoSheet;
   skBindCanvas();
   if(!sk.v)sk.v={s:.5,x:-100,y:-100};sk.needFit=sk.needFit||!sk.fitted;skPanel();
   const fitDraw=()=>{if(sk.needFit&&$('#skCv')&&$('#skCv').clientWidth){skFit();sk.needFit=false;sk.fitted=true}skDraw()};setTimeout(fitDraw,0);requestAnimationFrame(fitDraw);
@@ -746,6 +750,19 @@ function skPanel(){
   p.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>skKey(b.dataset.k));
   p.querySelectorAll('[data-kd]').forEach(b=>b.onclick=()=>{const nk=b.dataset.kd;if(sk.dir&&sk.kp){if(nk===sk.kind)return;commitStep(sk.dir)}sk.kind=nk;skRefresh()});
 }
+function infoSheet(){const now=new Date(),p2=n=>String(n).padStart(2,'0');
+  sheet(`<h3 style="margin:0 0 8px">丈量資訊</h3>
+    <div class="row"><div class="f" style="flex-basis:100%"><label>丈量地點（案名、地址都可以）</label><input id="inName" value="${esc(S.name||'')}" placeholder="例：中和連城路 林公館"></div></div>
+    <div class="row"><div class="f"><label>丈量日期</label><input type="date" id="inDate" value="${esc(S.date||'')}"></div><div class="f"><label>時間</label><input type="time" id="inTime" value="${esc(S.time||'')}"></div></div>
+    <div class="chips"><button class="chip" id="inNow">現在時間</button></div>
+    <p class="muted" style="margin:0 0 8px">會印在匯出的丈量圖、照片和資料檔上。</p>
+    <div class="row"><div style="flex:1"></div><button class="b g" id="shOk">完成</button></div>`,d=>{
+    const q=x=>d.querySelector(x);
+    q('#inName').oninput=e=>{S.name=e.target.value;save()};
+    q('#inDate').oninput=e=>{S.date=e.target.value;save()};
+    q('#inTime').oninput=e=>{S.time=e.target.value;save()};
+    q('#inNow').onclick=()=>{S.date=`${now.getFullYear()}-${p2(now.getMonth()+1)}-${p2(now.getDate())}`;S.time=`${p2(now.getHours())}:${p2(now.getMinutes())}`;q('#inDate').value=S.date;q('#inTime').value=S.time;save()};
+    q('#shOk').onclick=()=>{hideSheet(true);renderSketch($('#main'))}})}
 function moreSheet(){sheet(`<h3 style="margin:0 0 8px">更多</h3><div style="display:flex;flex-direction:column;gap:6px">
     <button class="b s" data-m="new">新起點（畫下一間：點牆角、牆或門）</button>
     <button class="b s" data-m="rect">快速矩形（只填 X、Y）</button>
@@ -944,7 +961,7 @@ async function planImage(sheetIdx,title,lines,fname){
   const wl=lines.flatMap(t=>{const o=[];for(let i=0;i<t.length;i+=46)o.push((i?'　':'')+t.slice(i,i+46));return o});
   const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="${Wl}" height="${Hl}" viewBox="0 0 ${Wl} ${Hl}"><rect width="${Wl}" height="${Hl}" fill="#fff"/>${skSVG(Wl,Hl,{s:sc,x:b.x0-pd/sc,y:b.y0-pd/sc},{exp:true,sheet:sheetIdx})}</svg>`;
   const cv=document.createElement('canvas');cv.width=Wl*Z;cv.height=top+Hl*Z+wl.length*44+90;const x=cv.getContext('2d');
-  x.fillStyle='#fff';x.fillRect(0,0,cv.width,cv.height);x.fillStyle='#1f3a5f';x.fillRect(0,0,cv.width,top);x.fillStyle='#fff';x.font='bold 40px sans-serif';x.textBaseline='middle';x.fillText(`${S.name||''}　${title}　${S.date}`,30,45);
+  x.fillStyle='#fff';x.fillRect(0,0,cv.width,cv.height);x.fillStyle='#1f3a5f';x.fillRect(0,0,cv.width,top);x.fillStyle='#fff';x.font='bold 40px sans-serif';x.textBaseline='middle';x.fillText(`${S.name||''}　${title}　${S.date}${S.time?' '+S.time:''}`,30,45);
   const img=await loadImg('data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg));x.drawImage(img,0,top,Wl*Z,Hl*Z);
   x.fillStyle='#111';x.font='30px sans-serif';x.textBaseline='top';wl.forEach((t,i)=>x.fillText(t,30,top+Hl*Z+20+i*44));
   x.fillStyle='#64748b';x.font='24px sans-serif';x.fillText(sheetIdx<0?'單位 cm；線＝室內面；「估」＝目測或未實量；紅虛線＝樑；照N＝照片拍攝位置。':'底圖為丈量圖；印章數量見上方清單；手繪為示意。',30,cv.height-50);
@@ -1016,7 +1033,7 @@ async function buildPhotoFiles(){
   const sp=P3().photos;for(let i=0;i<sp.length;i++){const p=sp[i],img=await loadImg(p.data),bar=Math.round(img.naturalWidth*0.06);
     const cv=document.createElement('canvas');cv.width=img.naturalWidth;cv.height=img.naturalHeight+bar;const ctx=cv.getContext('2d');drawAnn(ctx,img,p.ann,img.naturalWidth,img.naturalHeight);
     ctx.fillStyle='#1f3a5f';ctx.fillRect(0,img.naturalHeight,cv.width,bar);ctx.fillStyle='#fff';ctx.font=`bold ${Math.round(bar*0.55)}px sans-serif`;ctx.textBaseline='middle';
-    ctx.fillText(`${S.name||''}｜平面 照${i+1}｜${S.date}`,bar*0.4,img.naturalHeight+bar/2);
+    ctx.fillText(`${S.name||''}｜平面 照${i+1}｜${S.date}${S.time?' '+S.time:''}`,bar*0.4,img.naturalHeight+bar/2);
     files.push(new File([await blobOf(cv)],`${safe(S.name)}_平面_照片${pad(i+1)}.jpg`,{type:'image/jpeg'}))}
   return files;
 }
@@ -1094,7 +1111,7 @@ async function buildJsonFile(){
       openings:ops,parapets:(r.parapets||[]).map(q=>({...q,wall_label:WALL[q.wall],full_wall:!num(q.w)})),beams_columns:r.beams.map(b=>({...b,wall_label:WALL[b.wall]})),utilities:r.utils.map(u=>({...u,kind_label:UKINDS[u.kind],wall_label:WALL[u.wall],measure_note:PLUMB[u.kind]?'離兩面牆的距離(cm)':'離地高量到'+VREF[u.vref||'bottom']+'；離左(面對該牆)量到'+HREF[u.href||'center']})),photos:fn,notes:r.notes});
   });
   const b=allBox();
-  const data={app:'昇暉丈量',format:3,plan:skJson(),project:S.name,date:S.date,unit:'cm',coordinate:'x向右、y向下；房間位置為手動拼合的示意位置，非實測',wall_thickness:th,
+  const data={app:'昇暉丈量',format:3,plan:skJson(),project:S.name,date:S.date,time:S.time||'',unit:'cm',coordinate:'x向右、y向下；房間位置為手動拼合的示意位置，非實測',wall_thickness:th,
     overall:b&&{width:Math.round(b.x1-b.x0),depth:Math.round(b.y1-b.y0)},
     title:(S.name||'')+' 丈量資料',walls,openings,rooms};
   return [new File([JSON.stringify(data,null,1)],`${safe(S.name)||'丈量'}_尺寸資料.json`,{type:'application/json'})];
