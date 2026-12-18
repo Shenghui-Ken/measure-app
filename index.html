@@ -325,7 +325,6 @@ function renderRoom(m){
     <p class="muted">每個空間至少 4 張：四面牆各 1 張，或站在四個角落各往對角拍 1 張（選「左上角」等）。</p>
     <div class="row"><div class="f"><label>這張拍哪面牆</label><select id="phWall">${Object.entries(PHL).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select></div>
     <button class="b" id="snap">拍照／選照片</button></div>
-    <input type="file" id="file" accept="image/*" capture="environment" style="display:none">
     <div class="photos">${r.photos.map((p,i)=>`<div data-ph="${p.id}"><img src="${p.data}"><span>${PHL[p.wall]}${i+1}・${p.ann.length}標</span></div>`).join('')}</div>
     <p class="muted">點照片可畫尺寸線與文字標註。</p>
   </div>
@@ -363,9 +362,8 @@ function bindRoom(m,r){
   m.querySelectorAll('[data-blank]').forEach(c=>c.onchange=()=>{r.blank=r.blank||{};r.blank[c.dataset.blank]=c.checked;save();render()});
   $('#addNotch').onclick=()=>{r.notches.push({id:uid(),corner:'tl',w:'',d:''});save();render()};
   $('#delRoom').onclick=()=>{if(confirm('確定刪除「'+r.name+'」？（刪掉就找不回來）')){S.rooms=S.rooms.filter(x=>x!==r);save();setTab('rooms')}};
-  $('#snap').onclick=()=>$('#file').click();
-  $('#file').onchange=async e=>{const f=e.target.files[0];if(!f)return;
-    const data=await compress(f);r.photos.push({id:uid(),wall:$('#phWall').value,data,ann:[]});save();render();toast('已加入照片，點照片可標註')};
+  $('#snap').onclick=async()=>{const data=await getPhoto();if(!data)return;
+    r.photos.push({id:uid(),wall:$('#phWall').value,data,ann:[]});save();render();toast('已加入照片，點照片可標註')};
   m.querySelectorAll('[data-ph]').forEach(d=>d.onclick=()=>openAnn(r.photos,r.photos.find(p=>p.id===d.dataset.ph)));
 }
 
@@ -376,6 +374,20 @@ async function compress(file,max=1600){
   c.getContext('2d').drawImage(bmp,0,0,c.width,c.height);
   return c.toDataURL('image/jpeg',.85);
 }
+
+/* ============ 相機（App 內直接開後鏡頭；有些三星／安卓會忽略網頁的「直接開相機」設定，只跳相簿） ============ */
+function pickGallery(){return new Promise(res=>{const i=document.createElement('input');i.type='file';i.accept='image/*';i.style.display='none';document.body.appendChild(i);
+  i.onchange=async()=>{const f=i.files[0];i.remove();res(f?await compress(f):null)};i.click()})}
+function camShot(){return new Promise(async res=>{
+  let st;try{st=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1440}},audio:false})}catch(e){return res('fail')}
+  const d=document.createElement('div');d.style.cssText='position:fixed;inset:0;background:#000;z-index:80;display:flex;flex-direction:column';
+  d.innerHTML='<video playsinline autoplay muted style="flex:1;min-height:0;width:100%;object-fit:contain"></video><div style="display:flex;padding:16px 16px calc(16px + env(safe-area-inset-bottom));justify-content:space-between;align-items:center"><button class="b s" id="cmX">取消</button><button id="cmS" aria-label="拍照" style="width:76px;height:76px;border-radius:50%;border:6px solid #fff;background:#ef4444"></button><button class="b s" id="cmG">相簿</button></div>';
+  document.body.appendChild(d);const v=d.querySelector('video');v.srcObject=st;
+  const end=x=>{st.getTracks().forEach(t=>t.stop());d.remove();res(x)};
+  d.querySelector('#cmX').onclick=()=>end(null);d.querySelector('#cmG').onclick=()=>end('gallery');
+  d.querySelector('#cmS').onclick=()=>{const w=v.videoWidth,h=v.videoHeight;if(!w)return;const k=Math.min(1,1600/Math.max(w,h)),c=document.createElement('canvas');c.width=Math.round(w*k);c.height=Math.round(h*k);c.getContext('2d').drawImage(v,0,0,c.width,c.height);end(c.toDataURL('image/jpeg',.85))};
+})}
+async function getPhoto(){const r=await camShot();if(r==='gallery')return pickGallery();if(r==='fail'){toast('相機打不開（請允許相機權限），改用選照片');return pickGallery()}return r}
 
 /* ============ 照片標註（v2：寬深高分色、數字放線旁，不蓋箭頭） ============ */
 const ATYPE={w:['寬','#e11d48'],d:['深','#16a34a'],h:['高','#2563eb'],s:['離地','#9333ea'],t:['文字','#111827']};
@@ -683,7 +695,7 @@ function skTap(w){
     return}
   if(sk.awaitStart){const mode=sk.awaitStart;sk.awaitStart=false;const st=startAt(w,tol);return mode==='rect'?openRect(st):beginChain(st)}
   const ph=s.photos.find(p=>Math.hypot(p.x-w[0],p.y-w[1])<tol);if(ph&&sk.tool!=='photo')return openAnn(s.photos,ph);
-  if(sk.tool==='photo'){sk.photoAt=[Math.round(w[0]),Math.round(w[1])];$('#skFile').click();return}
+  if(sk.tool==='photo'){const at=[Math.round(w[0]),Math.round(w[1])];getPhoto().then(data=>{if(!data)return;const ph={id:uid(),x:at[0],y:at[1],wall:'X',data,ann:[]};s.photos.push(ph);save();skRefresh();openAnn(s.photos,ph)});return}
   if(sk.tool==='beam')return beamTap(w,tol);
   const g=nearSeg(w,tol);if(g)return segSheet(g.c,g.i);
   const rooms=s.chains.filter(c=>c.closed&&pip(w,fullPts(c))).sort((a,b)=>ping(a)-ping(b));if(rooms[0])return roomSheet(rooms[0]);
@@ -707,8 +719,7 @@ function skPanel(){
     $('#shDelS').onclick=()=>{if(confirm(`刪除自由圖「${sh.name}」？（丈量圖不會受影響）`)){skPush();s.sheets.splice(sk.sheet,1);sk.sheet=-1;save();renderSketch($('#main'))}};
     return}
   if(sk.tool==='beam'){p.innerHTML=`<p class="muted" style="margin:0">點牆上樑的一端，再點對面牆。之後填樑寬、樑下高度。目前 ${s.beams.length} 支樑。</p>`;return}
-  if(sk.tool==='photo'){p.innerHTML=`<p class="muted" style="margin:0">點圖上你站的位置拍照；照片上可直接寫尺寸（分寬／深／高）。已拍 ${s.photos.length} 張。</p><input type="file" id="skFile" accept="image/*" capture="environment" style="display:none">`;
-    $('#skFile').onchange=async e=>{const f=e.target.files[0];if(!f||!sk.photoAt)return;const data=await compress(f);const ph={id:uid(),x:sk.photoAt[0],y:sk.photoAt[1],wall:'X',data,ann:[]};s.photos.push(ph);save();skRefresh();openAnn(s.photos,ph)};return}
+  if(sk.tool==='photo'){p.innerHTML=`<p class="muted" style="margin:0">點圖上你站的位置拍照；照片上可直接寫尺寸（分寬／深／高）。已拍 ${s.photos.length} 張。</p>`;return}
   if(sk.kbHide){p.innerHTML=`<div class="chips" style="margin:0"><button class="chip" id="kbShow" style="${ON}">⌨ 打開鍵盤</button><span class="muted" style="align-self:center">（收起時圖比較大，方便看和點）</span></div>`;$('#kbShow').onclick=()=>{sk.kbHide=false;renderSketch($('#main'))};return}
   const key=(k,l=k,st='')=>`<button class="b s" data-k="${k}" style="padding:0;min-height:40px;font-size:20px;${st}">${l}</button>`,AR='background:#1f3a5f;color:#fff';
   const disp=sk.dir?`<b style="color:${SCOL[sk.kind]}">${DIRA[sk.dir]}${sk.kind!=='wall'?' '+SKIND[sk.kind]:''}</b> ${sk.kp||'<span class="muted" style="font-size:14px">打長度</span>'}`:'<span class="muted" style="font-size:14px">先按方向 ↑↓←→</span>';
