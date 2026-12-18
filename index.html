@@ -1118,21 +1118,36 @@ async function buildJsonFile(){
 }
 
 /* ============ 設定 ============ */
+/* ============ 多個案子：開新案時舊案自動保存，不會清掉 ============ */
+const hasContent=p=>!!((p.p3&&(p.p3.chains.length||p.p3.photos.length||p.p3.sheets.length))||(p.rooms&&p.rooms.length)||(p.sketch&&p.sketch.chains&&p.sketch.chains.length)||p.name);
+async function getCases(){try{return (await DB.get('projects'))||[]}catch(e){return []}}
+async function archiveCurrent(){if(!S||!hasContent(S))return;S.id=S.id||uid();const list=await getCases(),i=list.findIndex(x=>x.id===S.id),e={id:S.id,name:S.name||'（未寫地點）',date:S.date||'',time:S.time||'',savedAt:Date.now(),rooms:S.p3?S.p3.chains.filter(c=>c.closed).length:0,data:JSON.parse(JSON.stringify(S))};
+  if(i>=0)list[i]=e;else list.unshift(e);await DB.set('projects',list)}
+function resetSk(){Object.assign(sk,{v:null,fitted:false,needFit:true,hist:[],sheet:-1,pick:null,ins:null,dir:null,kp:'',pad:false,awaitStart:false,b1:null,kind:'wall',tool:'draw'})}
+async function showCaseList(){const box=$('#caseList');if(!box)return;const list=(await getCases()).filter(x=>x.id!==S.id);
+  box.innerHTML=list.length?`<label>以前的案子（${list.length}）</label>`+list.map(x=>`<div class="room" style="margin-bottom:6px;padding:10px"><span class="n" style="font-size:15px">${esc(x.name)}<br><span class="muted">${esc(x.date)} ${esc(x.time||'')}・${x.rooms} 個空間</span></span><button class="b sm" data-open="${x.id}">打開</button><button class="b r sm" data-delc="${x.id}">刪</button></div>`).join(''):'<p class="muted" style="margin:0">還沒有保存的舊案子。</p>';
+  box.querySelectorAll('[data-open]').forEach(b=>b.onclick=async()=>{const l=await getCases(),x=l.find(y=>y.id===b.dataset.open);if(!x)return;await archiveCurrent();S=x.data;S.settings={...DEFAULT_SETTINGS,...S.settings};S.id=x.id;resetSk();save();toast('已打開「'+x.name+'」');setTab('sketch')});
+  box.querySelectorAll('[data-delc]').forEach(b=>b.onclick=async()=>{const l=await getCases(),x=l.find(y=>y.id===b.dataset.delc);if(!x)return;
+    if(!confirm(`永久刪除「${x.name}」（${x.date}）？\\n刪掉就找不回來，建議先打開它、到「匯出」備份。`))return;await DB.set('projects',l.filter(y=>y.id!==x.id));showCaseList()})}
 function renderSet(m){
   $('#title').textContent='設定';
   const st=S.settings,f=(k,l)=>`<div class="f"><label>${l}</label><input type="number" inputmode="decimal" data-set="${k}" value="${st[k]}"></div>`;
-  m.innerHTML=`<div class="card"><h3>快捷數字（cm，可自己改）</h3>
+  m.innerHTML=`<div class="card"><h3>案子</h3>
+    <p style="margin:0 0 8px">目前：<b>${esc(S.name||'（還沒寫地點）')}</b>　<span class="muted">${esc(S.date||'')}</span></p>
+    <button class="b g" id="newCase" style="width:100%">＋ 開新案</button>
+    <p class="muted" style="margin:6px 0 0">目前這個案子會自動保存到下面的清單，不會被清掉，之後可以再打開。</p>
+    <div id="caseList" style="margin-top:10px"><p class="muted">讀取中…</p></div></div>
+    <div class="card"><h3>快捷數字（cm，可自己改）</h3>
     <div class="row">${f('door_h','門高')}${f('window_sill','窗台離地')}${f('outlet_h','插座離地')}</div>
     <div class="row">${f('switch_h','開關離地')}${f('ac_h','冷氣孔離地')}${f('panel_h','電箱離地')}</div></div>
     <div class="card"><h3>插座、開關預設量法</h3><div class="row"><div class="f"><label>離地量到</label><select data-setS="def_vref">${Object.entries(VREF).map(([k,v])=>`<option value="${k}" ${st.def_vref===k?'selected':''}>${v}</option>`).join('')}</select></div><div class="f"><label>離左量到</label><select data-setS="def_href">${Object.entries(HREF).map(([k,v])=>`<option value="${k}" ${st.def_href===k?'selected':''}>${v}</option>`).join('')}</select></div></div></div>
-    <div class="card"><h3>牆厚（拼合平面時房間之間的間隙）</h3><div class="row">${f('wall','牆厚 cm')}</div></div>
-    <div class="card"><h3>舊版畫面</h3><p class="muted">之前一間一間填的表單還在這裡。</p><div class="row"><button class="b s" id="goRooms">房間表單</button><button class="b s" id="goPlan">舊平面示意</button></div></div>
-    <div class="card"><h3>新案子</h3><p class="muted">開新案之前，請先到「匯出」備份。</p><button class="b r" id="reset">清空，開新案</button></div>
-    <p class="muted">昇暉丈量 v3（12/19）　資料只存在這支手機，不會上傳。</p>`;
+    <div class="card"><h3>舊版畫面</h3><p class="muted">之前一間一間填的表單還在這裡。</p><div class="row"><button class="b s" id="goRooms">房間表單</button><button class="b s" id="goPlan">舊平面示意</button></div><div class="row">${f('wall','舊版拼合用牆厚 cm')}</div></div>
+    <p class="muted">昇暉丈量 v3.4（12/19）　資料只存在這支手機，不會上傳。</p>`;
   m.querySelectorAll('[data-setS]').forEach(i=>i.oninput=()=>{S.settings[i.dataset.setS]=i.value;save()});
   m.querySelectorAll('[data-set]').forEach(i=>i.oninput=()=>{S.settings[i.dataset.set]=+i.value;save()});
   $('#goRooms').onclick=()=>setTab('rooms');$('#goPlan').onclick=()=>setTab('plan');
-  $('#reset').onclick=()=>{if(confirm('確定清空目前所有房間與照片？（無法復原，請先確認已匯出）')&&confirm('再確認一次：真的要清空嗎？')){S=newProject();save();setTab('rooms')}};
+  $('#newCase').onclick=async()=>{await archiveCurrent();S=newProject();S.id=uid();resetSk();save();toast('已開新案，上一個案子在清單裡');setTab('sketch')};
+  showCaseList();
 }
 
 /* ============ 啟動 ============ */
@@ -1140,7 +1155,7 @@ function renderSet(m){
   try{S=await DB.get('project')}catch(e){}
   S=S||newProject();S.settings={...DEFAULT_SETTINGS,...S.settings};
   if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();
-  if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+  if('serviceWorker' in navigator&&location.protocol!=='file:'){navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(g=>g.update()).catch(()=>{});let rl=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(rl||!navigator.serviceWorker.controller)return;rl=true;save();setTimeout(()=>location.reload(),400)})}
   render();
 })();
 </script>
