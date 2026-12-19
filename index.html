@@ -814,7 +814,7 @@ function skPanel(){
 }
 function infoSheet(){const now=new Date(),p2=n=>String(n).padStart(2,'0');
   sheet(`<h3 style="margin:0 0 8px">丈量資訊</h3>
-    <div class="row"><div class="f" style="flex-basis:100%"><label>丈量地點（案名、地址都可以）</label><input id="inName" value="${esc(S.name||'')}" placeholder="例：中和連城路 林公館"></div></div>
+    <div class="row"><div class="f" style="flex-basis:100%"><label>丈量地點（案名、地址都可以）</label><input id="inName" value="${esc(S.name||'')}" placeholder="例：○○路○段○號 王公館"></div></div>
     <div class="row"><div class="f"><label>丈量日期</label><input type="date" id="inDate" value="${esc(S.date||'')}"></div><div class="f"><label>時間</label><input type="time" id="inTime" value="${esc(S.time||'')}"></div></div>
     <div class="chips"><button class="chip" id="inNow">現在時間</button></div>
     <p class="muted" style="margin:0 0 8px">會印在匯出的丈量圖、照片和資料檔上。</p>
