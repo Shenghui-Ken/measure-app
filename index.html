@@ -627,6 +627,9 @@ function skSVG(W,H,v,o){
     cl.forEach(q=>{const t=q.items.length===1?`照${q.items[0]+1}`:o.exp?'照'+q.items.map(i=>i+1).join(','):`📷${q.items.length}`,w=Math.max(28,tw(t,11)+10);out.push(`<rect x="${f1(q.x-w/2)}" y="${f1(q.y-10)}" width="${f1(w)}" height="20" rx="5" fill="#1f3a5f" stroke="#fff" stroke-width="1.5"/><text x="${f1(q.x)}" y="${f1(q.y+1)}" font-size="11" font-weight="700" fill="#fff" text-anchor="middle" dominant-baseline="middle">${t}</text>`)})}
   if(base){const sh=s.sheets[o.sheet];if(sh){sh.strokes.forEach(st=>out.push(`<path d="${st.p.map((p,i)=>{const q=SP(p);return (i?'L':'M')+f1(q[0])+','+f1(q[1])}).join('')}" stroke="${st.c}" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`));
     sh.stamps.forEach(m=>{const a=SP([m.x,m.y]),k=STAMPS[m.k]||STAMPS.spr;out.push(`<circle cx="${f1(a[0])}" cy="${f1(a[1])}" r="11" fill="${k[2]}"/><text x="${f1(a[0])}" y="${f1(a[1]+1)}" font-size="${k[1].length>1?8:11}" font-weight="700" fill="#fff" text-anchor="middle" dominant-baseline="middle">${k[1]}</text>`)})}}
+  {const nv=northV();if(nv&&(o.exp||!base)){const u=RVv(nv),C=o.exp?[W-46,46]:[48,H-(($('#skP')&&$('#skP').offsetHeight)||0)-48],L=20;
+    if(o.exp||true)out.push(`<g><circle cx="${f1(C[0])}" cy="${f1(C[1])}" r="${L+4}" fill="#ffffffd0" stroke="#dc2626" stroke-width="1.5"/><polygon points="${f1(C[0]+u[0]*L)},${f1(C[1]+u[1]*L)} ${f1(C[0]-u[1]*7)},${f1(C[1]+u[0]*7)} ${f1(C[0]+u[1]*7)},${f1(C[1]-u[0]*7)}" fill="#dc2626"/><polygon points="${f1(C[0]-u[0]*L)},${f1(C[1]-u[1]*L)} ${f1(C[0]-u[1]*7)},${f1(C[1]+u[0]*7)} ${f1(C[0]+u[1]*7)},${f1(C[1]-u[0]*7)}" fill="#fff" stroke="#dc2626"/>`+T(C[0]+u[0]*(L+12),C[1]+u[1]*(L+12),'北','#dc2626',13,'700')+'</g>')}
+    const md=s.mainDoor&&segs().find(x=>x.s.id===s.mainDoor);if(md&&!base){const m=SP([(md.a[0]+md.b[0])/2,(md.a[1]+md.b[1])/2]),nn=RVv(segN(md)),k=(md.s.t||12)*v.s+16*zf;out.push(T(m[0]+nn[0]*k,m[1]+nn[1]*k,'大門','#dc2626',11*zf,'700'))}}
   if(!o.exp&&!base){
     if(sk.b1){const p=refPt(sk.b1);if(p){const a=SP(p);out.push(`<circle cx="${f1(a[0])}" cy="${f1(a[1])}" r="7" fill="#dc2626"/>`)}}
     const pp=penPt();
@@ -643,9 +646,32 @@ const SWr=(x,y)=>[sk.v.x+x/sk.v.s,sk.v.y+y/sk.v.s];
 const SW=(x,y)=>ROT(SWr(x,y),-vr());
 const bestDir=v=>Object.keys(DIRV).reduce((b,d)=>DIRV[d][0]*v[0]+DIRV[d][1]*v[1]>DIRV[b][0]*v[0]+DIRV[b][1]*v[1]?d:b,'R');
 const s2w=k=>bestDir(ROT(DIRV[k],-vr())), w2s=d=>bestDir(ROT(DIRV[d],vr())), dA=d=>DIRV[d]?DIRA[w2s(d)]:'';
+function northV(){const id=P3().mainDoor;if(!id)return null;const g=segs().find(x=>x.s.id===id);return g?segN(g):null}
+function compassH(e){if(e.webkitCompassHeading!=null)return e.webkitCompassHeading;if(e.alpha==null)return null;const d=Math.PI/180,x=(e.beta||0)*d,y=(e.gamma||0)*d,z=e.alpha*d,cX=Math.cos(x),cY=Math.cos(y),cZ=Math.cos(z),sX=Math.sin(x),sY=Math.sin(y),sZ=Math.sin(z),Vx=-cZ*sY-sZ*sX*cY,Vy=-sZ*sY+cZ*sX*cY;if(Math.hypot(Vx,Vy)<.25)return (360-e.alpha)%360;let h=Math.atan(Vx/Vy);if(Vy<0)h+=Math.PI;else if(Vx<0)h+=2*Math.PI;return h*180/Math.PI}
+const CMP={on:false,h:null,h0:null,r0:0,src:null,t:0};
+function onOri(e){const h=compassH(e);if(h==null||isNaN(h))return;CMP.h=CMP.h==null?h:CMP.h+((((h-CMP.h)%360)+540)%360-180)*.3;if(!CMP.on||CMP.h0==null||!sk.v||sk.rotating||view.tab!=='sketch')return;
+  const raw=CMP.r0-(CMP.h-CMP.h0);let d=((raw-vr())%360+540)%360-180;if(Math.abs(d)>55&&Date.now()-CMP.t>600){CMP.t=Date.now();animRot(Math.round(raw/90)*90)}}
+async function cmpStart(){try{if(typeof DeviceOrientationEvent!=='undefined'&&DeviceOrientationEvent.requestPermission){const r=await DeviceOrientationEvent.requestPermission();if(r!=='granted'){toast('沒有拿到指南針權限');return false}}}catch(e){toast('指南針打不開：'+e);return false}
+  if(!CMP.src){CMP.src='ondeviceorientationabsolute' in window?'deviceorientationabsolute':'deviceorientation';window.addEventListener(CMP.src,onOri)}return true}
+function doorUpRot(){const n=northV();if(!n)return null;return ((Math.round((-90-Math.atan2(n[1],n[0])*180/Math.PI)/90)*90)%360+360)%360}
+function compassSheet(){const md=P3().mainDoor&&segs().find(x=>x.s.id===P3().mainDoor);
+  sheet(`<h3 style="margin:0 0 8px">🧭 方向（大門＝北）</h3>
+    <p style="margin:0 0 8px;font-size:14px">大門：${md?`<b>${esc(md.c.name||'未命名空間')} 的門 ${fmt(md.L)}</b>（圖上「北」指向大門外）`:'<span style="color:#b45309">還沒設定</span>——點圖上的大門，按「🚪 設為大門（北）」'}</p>
+    <div style="display:flex;flex-direction:column;gap:6px">
+      <button class="b s" id="cpUp" ${md?'':'disabled style="opacity:.4"'}>大門朝上（轉到大門在畫面上方）</button>
+      <div style="border:1px solid #e5e7eb;border-radius:10px;padding:8px"><b style="font-size:14px">跟著手機指南針轉</b>
+        <p class="muted" style="margin:4px 0 6px">站著面向大門（手機上方對著大門），按「校正」。之後你轉身，圖就跟著轉（每 90° 一格，方向鍵才不會亂）。</p>
+        <div class="row"><button class="b ${CMP.on?'r':'g'}" id="cpOn" style="flex:1">${CMP.on?'關掉跟著轉':'校正並開始跟著轉'}</button>${CMP.on?'<button class="b s" id="cpRe">重新校正</button>':''}</div>
+        <p id="cpSt" class="muted" style="margin:6px 0 0">${CMP.h!=null?'指南針讀數 '+Math.round(CMP.h)+'°':''}</p></div>
+      <button class="b s sm" id="shOk">關閉</button></div>`,d=>{const q=x=>d.querySelector(x);q('#shOk').onclick=()=>hideSheet();
+    q('#cpUp').onclick=()=>{const r=doorUpRot();if(r==null)return;hideSheet(true);animRot(r)};
+    const cal=async()=>{if(!await cmpStart())return;let k=0;while(CMP.h==null&&k++<20)await new Promise(r=>setTimeout(r,100));if(CMP.h==null){toast('這支手機讀不到指南針');return}
+      const r=doorUpRot();CMP.h0=CMP.h;CMP.r0=r==null?vr():r;CMP.on=true;hideSheet(true);animRot(CMP.r0);toast(r==null?'已校正（還沒設大門，用目前方向當基準）':'已校正：大門在上方，轉身圖會跟著轉')};
+    q('#cpOn').onclick=()=>{if(CMP.on){CMP.on=false;hideSheet(true);skRefresh();toast('已關掉跟著轉')}else cal()};
+    if(q('#cpRe'))q('#cpRe').onclick=cal})}
 function skPts(){const pts=[];P3().chains.forEach(c=>pts.push(...fullPts(c)));P3().photos.forEach(p=>pts.push([p.x,p.y]));const pp=penPt();if(pp)pts.push(pp);return pts}
 function setRot(r,c){const el=$('#skCv');if(!el||!sk.v)return;c=c||[el.clientWidth/2,(el.clientHeight-(($('#skP')&&$('#skP').offsetHeight)||0))/2];const w=SW(c[0],c[1]);sk.v.r=((Math.round(r*100)/100)%360+360)%360;const q=ROT(w,sk.v.r);sk.v.x=q[0]-c[0]/sk.v.s;sk.v.y=q[1]-c[1]/sk.v.s}
-function animRot(to,c){cancelAnimationFrame(sk.avT);cancelAnimationFrame(sk.arT);const fr=vr();let d=to-fr;while(d>180)d-=360;while(d<-180)d+=360;sk.rotating=true;const t0=performance.now(),fin=()=>{sk.rotating=false;setRot(Math.round((fr+d)/90)*90,c);skRefresh();ensureVisible()};if(document.hidden)return fin();const st=()=>{const k=Math.min(1,(performance.now()-t0)/220);if(k>=1)return fin();setRot(fr+d*(1-Math.pow(1-k,3)),c);skDraw();sk.arT=requestAnimationFrame(st)};st()}
+function animRot(to,c){cancelAnimationFrame(sk.avT);cancelAnimationFrame(sk.arT);const fr=vr();let d=to-fr;while(d>180)d-=360;while(d<-180)d+=360;sk.rotating=true;const t0=performance.now(),fin=()=>{sk.rotating=false;setRot(Math.round((fr+d)/90)*90,c);const r0=sk.v.r;fitView([]);sk.v.r=r0;skRefresh();ensureVisible()};if(document.hidden)return fin();const st=()=>{const k=Math.min(1,(performance.now()-t0)/220);if(k>=1)return fin();setRot(fr+d*(1-Math.pow(1-k,3)),c);skDraw();sk.arT=requestAnimationFrame(st)};st()}
 function renderSketch(m){
   const s=P3();if(sk.sheet>=s.sheets.length)sk.sheet=-1;
   $('#title').textContent=sk.sheet<0?'丈量圖':curSheet().name;
@@ -665,13 +691,13 @@ function renderSketch(m){
       <svg id="skSvg" width="100%" height="100%" style="position:absolute;inset:0"></svg>
       <div id="skMini" style="position:absolute;right:6px;top:6px;width:124px;height:100px;background:#fffffff2;border:1px solid #94a3b8;border-radius:8px;box-shadow:0 1px 5px #0002;overflow:hidden;display:none"><svg id="skMiniSvg" width="124" height="100"></svg><span style="position:absolute;left:4px;bottom:1px;font-size:10px;color:#64748b">全貌</span></div>
       <div id="skZb" style="position:absolute;right:6px;top:6px;display:flex;flex-direction:column;gap:5px;opacity:.9">
-        <button class="chip" id="skZi">＋</button><button class="chip" id="skZo">－</button><button class="chip" id="skFit">全圖</button><button class="chip" id="skRot" style="padding:4px 6px">⟳ 轉</button></div>
+        <button class="chip" id="skZi">＋</button><button class="chip" id="skZo">－</button><button class="chip" id="skFit">全圖</button><button class="chip" id="skRot" style="padding:4px 6px">⟳ 轉</button><button class="chip" id="skCmp" style="padding:4px 6px">🧭</button></div>
       <div id="skHint" style="position:absolute;left:6px;top:6px;right:138px;font-size:12px;color:#334155;background:#ffffffe0;border-radius:8px;padding:3px 7px;transition:opacity .4s;pointer-events:none"></div>
       <div id="skP" style="position:absolute;left:0;right:0;bottom:0"></div></div></div>`;
   m.querySelectorAll('[data-skm]').forEach(b=>b.onclick=()=>{sk.tool=b.dataset.skm;sk.b1=null;sk.awaitStart=false;sk.pad=false;hideSheet(true);renderSketch(m)});
   m.querySelectorAll('[data-sh]').forEach(b=>b.onclick=()=>{sk.sheet=+b.dataset.sh;sk.pad=false;hideSheet(true);renderSketch(m)});
   $('#shAdd').onclick=()=>{if(!s.chains.length)return toast('先畫好丈量圖再複製');const nm=prompt('這張自由圖的名稱',s.sheets.length?'自由圖'+(s.sheets.length+1):'天花圖');if(!nm)return;skPush();s.sheets.push({id:uid(),name:nm,strokes:[],stamps:[]});sk.sheet=s.sheets.length-1;save();renderSketch(m)};
-  $('#skZi').onclick=()=>skZoom(1.4);$('#skZo').onclick=()=>skZoom(1/1.4);$('#skFit').onclick=()=>{skFit();skDraw()};$('#skRot').onclick=()=>animRot(vr()+90);
+  $('#skZi').onclick=()=>skZoom(1.4);$('#skZo').onclick=()=>skZoom(1/1.4);$('#skFit').onclick=()=>{skFit();skDraw()};$('#skRot').onclick=()=>{if(CMP.on){CMP.on=false;toast('已關掉指南針跟著轉')}animRot(vr()+90)};$('#skCmp').onclick=compassSheet;
   $('#skInfo').onclick=infoSheet;
   $('#skMini').onclick=e=>{const mm=sk.mini;if(!mm)return;const r=e.currentTarget.getBoundingClientRect(),w=[(e.clientX-r.left-mm.ox)/mm.sc+mm.x0,(e.clientY-r.top-mm.oy)/mm.sc+mm.y0],el=$('#skCv'),pb=($('#skP')&&$('#skP').offsetHeight)||0;
     sk.v.x=w[0]-el.clientWidth/2/sk.v.s;sk.v.y=w[1]-(el.clientHeight-pb)/2/sk.v.s;skDraw()};
@@ -688,7 +714,8 @@ function drawMini(){const box=$('#skMini'),sv=$('#skMiniSvg'),zb=$('#skZb'),el=$
   const pb=($('#skP')&&$('#skP').offsetHeight)||0,v0=Mr([sk.v.x,sk.v.y]),v1=Mr([sk.v.x+el.clientWidth/sk.v.s,sk.v.y+(el.clientHeight-pb)/sk.v.s]);
   if(v0[0]>3||v0[1]>3||v1[0]<W-3||v1[1]<H-3)o+=`<rect x="${F1(v0[0])}" y="${F1(v0[1])}" width="${F1(v1[0]-v0[0])}" height="${F1(v1[1]-v0[1])}" fill="rgba(234,88,12,.08)" stroke="#ea580c" stroke-width="1.5"/>`;
   const pp=penPt();if(pp){const a=M(pp);o+=`<circle cx="${F1(a[0])}" cy="${F1(a[1])}" r="3" fill="#dc2626"/>`}
-  if(vr()){const u=RV([0,-1]);o+=`<g transform="translate(112,12)"><circle r="9" fill="#fff" stroke="#0f766e"/><line x1="${F1(-u[0]*6)}" y1="${F1(-u[1]*6)}" x2="${F1(u[0]*6)}" y2="${F1(u[1]*6)}" stroke="#0f766e" stroke-width="2"/><circle cx="${F1(u[0]*6)}" cy="${F1(u[1]*6)}" r="2.2" fill="#0f766e"/></g>`}
+  const nv=northV();if(nv||vr()){const u=RV(nv||[0,-1]),cc=nv?'#dc2626':'#0f766e';o+=`<g transform="translate(110,14)"><circle r="11" fill="#fff" stroke="${cc}"/><line x1="${F1(-u[0]*7)}" y1="${F1(-u[1]*7)}" x2="${F1(u[0]*7)}" y2="${F1(u[1]*7)}" stroke="${cc}" stroke-width="2"/><circle cx="${F1(u[0]*7)}" cy="${F1(u[1]*7)}" r="2.4" fill="${cc}"/>${nv?`<text x="${F1(-u[0]*1)}" y="${F1(-u[1]*1+1)}" font-size="8" font-weight="700" fill="${cc}" text-anchor="middle" dominant-baseline="middle"> </text>`:''}</g>${nv?`<text x="96" y="15" font-size="10" font-weight="700" fill="${cc}" text-anchor="end" dominant-baseline="middle">北</text>`:''}`}
+  const cb=$('#skCmp');if(cb)cb.style.cssText='padding:4px 6px;'+(CMP.on?'background:#dc2626;color:#fff':'');
   sv.innerHTML=o;const rb=$('#skRot');if(rb)rb.style.cssText='padding:4px 6px;'+(vr()?'background:#0f766e;color:#fff':'')}
 function skFit(){const el=$('#skCv');if(!el||!el.clientWidth){sk.needFit=true;return}fitView([])}
 function skZoom(k,cx,cy){const el=$('#skCv');cx=cx??el.clientWidth/2;cy=cy??el.clientHeight/2;const w=SWr(cx,cy);sk.v.s=Math.max(.05,Math.min(6,sk.v.s*k));sk.v.x=w[0]-cx/sk.v.s;sk.v.y=w[1]-cy/sk.v.s;skDraw()}
@@ -889,7 +916,7 @@ function segSheet(c,i,isNew){const s=c.steps[i];if(!s)return;s.est=s.est||{};sk.
   let b='';
   if(s.dir==='V')b+=`<div class="row">${nIn('dx','橫向（往右＋、往左－）',s.dx,s.est.dx)}${nIn('dy','直向（往下＋、往上－）',s.dy,s.est.dy)}</div>`;
   else b+=`<div class="row">${nIn('len',lenL+' cm',s.len,s.est.len)}${s.dir==='A'?nIn('ang','角度°（→0 ↑90）',s.ang,false):''}</div>${adjRow('len')}`;
-  if(K==='door')b+=`<div class="row">${nIn('h','門高',s.h,s.est.h)}${nIn('t','門厚＝牆厚',s.t,s.est.t)}</div>${s.link?'<p class="muted" style="margin:0 0 6px">開門方向請到原本那扇門改。</p>':`<label>開門方式（點圖選）</label><div style="display:flex;flex-wrap:wrap;gap:5px;margin-bottom:6px">${(()=>{const g=segs().find(x=>x.c===c&&x.i===i);return g?DOPTS.map(o=>doorIcon(g,o,(s.dt||'swing')===o.dt&&(o.dt==='slide'||(s.sw||0)===o.sw))).join(''):''})()}</div>`}<div class="chips">${s.link?'':'<button class="chip" id="shThru" style="background:#ffedd5;color:#9a3412">穿過這扇門，畫隔壁 →</button>'}</div>`;
+  if(K==='door')b+=`<div class="row">${nIn('h','門高',s.h,s.est.h)}${nIn('t','門厚＝牆厚',s.t,s.est.t)}</div>${s.link?'<p class="muted" style="margin:0 0 6px">開門方向請到原本那扇門改。</p>':`<label>開門方式（點圖選）</label><div style="display:flex;flex-wrap:wrap;gap:5px;margin-bottom:6px">${(()=>{const g=segs().find(x=>x.c===c&&x.i===i);return g?DOPTS.map(o=>doorIcon(g,o,(s.dt||'swing')===o.dt&&(o.dt==='slide'||(s.sw||0)===o.sw))).join(''):''})()}</div>`}<div class="chips">${s.link?'':'<button class="chip" id="shThru" style="background:#ffedd5;color:#9a3412">穿過這扇門，畫隔壁 →</button>'}${s.link?'':`<button class="chip" id="shMain" style="${P3().mainDoor===s.id?'background:#dc2626;color:#fff':''}">${P3().mainDoor===s.id?'✓ 大門（北）':'🚪 設為大門（北）'}</button>`}</div>`;
   if(K==='window')b+=`<div class="row">${nIn('sill','窗台離地',s.sill,s.est.sill)}${nIn('h','窗高',s.h,s.est.h)}</div>`;
   if(K==='opening')b+=`<div class="row">${nIn('h','開口高',s.h,s.est.h)}</div>`;
   if(!isNew)b+=`<div class="chips">${Object.entries(SKIND).map(([k,v])=>`<button class="chip" data-kk="${k}" style="${K===k?'background:'+SCOL[k]+';color:#fff':''}">${v}</button>`).join('')}${isD?'<span style="width:8px"></span>'+['U','D','L','R'].map(k=>{const d=s2w(k);return `<button class="chip" data-dd="${d}" style="${d===s.dir?ON:''}">${DIRA[k]}</button>`}).join(''):''}</div>
@@ -910,6 +937,7 @@ function segSheet(c,i,isNew){const s=c.steps[i];if(!s)return;s.est=s.est||{};sk.
     d.querySelector('#shOk').onclick=()=>{const L=P3().last;if(K==='door'){L.door_h=s.h;L.door_t=s.t}if(K==='window'){L.win_sill=s.sill;L.win_h=s.h}save();hideSheet();if(isNew)checkAfter(c)};
     const q=x=>d.querySelector(x);
     d.querySelectorAll('[data-dopt]').forEach(x=>x.onclick=()=>{skPush();const [dt,sw]=x.dataset.dopt.split('|');s.dt=dt;s.sw=+sw;syncLinks(s);save();skDraw();segSheet(c,i,isNew)});
+    if(q('#shMain'))q('#shMain').onclick=()=>{skPush();const S3=P3();S3.mainDoor=S3.mainDoor===s.id?null:s.id;save();skDraw();toast(S3.mainDoor?'已設為大門：圖上「北」指向大門外':'已取消大門');segSheet(c,i,isNew)};
     if(q('#shThru'))q('#shThru').onclick=()=>{const L=P3().last;L.door_h=s.h;L.door_t=s.t;hideSheet(true);sk.tool='draw';beginChain({anchor:{c:c.id,door:s.id},door:s})};
     if(q('#shBg'))q('#shBg').onclick=()=>{s.bulge=s.bulge==='in'?'out':'in';save();segSheet(c,i)};
     d.querySelectorAll('[data-kk]').forEach(x=>x.onclick=()=>{skPush();const L=P3().last;s.kind=x.dataset.kk;if(s.kind==='door'){s.h=s.h||L.door_h;s.t=s.t||L.door_t}if(s.kind==='window'){s.sill=s.sill||L.win_sill;s.h=s.h||L.win_h}save();segSheet(c,i)});
@@ -1059,7 +1087,7 @@ async function buildSketchFile(){const s=P3();if(!s.chains.length)return [];cons
     out.push(await planImage(i,sh.name,[Object.keys(cnt).length?'數量：'+Object.entries(cnt).map(([k,n])=>STAMPS[k][0]+' '+n).join('、'):'（沒有印章，只有手繪）'],`${nm}_${safe(sh.name)}.jpg`))}
   return out}
 function skJson(){const s=P3(),P=p=>p.map(r1);
-  return {note:'線＝室內面；x 向右、y 向下（cm）；門的厚度當牆厚，穿過門的房間從門另一側開始',
+  const nv=northV();return {note:'線＝室內面；x 向右、y 向下（cm）；門的厚度當牆厚，穿過門的房間從門另一側開始；north＝大門朝外方向（本公司定義：大門＝北）',north:nv?{door_id:s.mainDoor,vector:nv.map(x=>+x.toFixed(4))}:null,
     rooms:s.chains.map(c=>{const pts=cPts(c),ck=c.closed?chkOf(c):null;return {name:c.name||'',note:c.note||'',check:ck?{measured_x:+c.chkX||null,measured_y:+c.chkY||null,plan_x:ck.W,plan_y:ck.H,diff_x:ck.dx,diff_y:ck.dy}:null,closed:!!c.closed,ceiling_height:+c.h||null,ceiling_estimated:!!(c.est&&c.est.h),area_ping:+ping(c).toFixed(2),gap_cm:c.closed?gapOf(c):null,outline:fullPts(c).map(P),
       segments:c.steps.map((st,i)=>({type:st.kind,dir:st.dir,length:r1(stepLen(st)),start:P(pts[i]),end:P(pts[i+1]),estimated:st.est||{},height:+st.h||null,thickness:+st.t||null,sill:st.sill===undefined?null:+st.sill,arc_rise:+st.rise||null,arc_bulge:st.rise?st.bulge||'out':null,other_side_of_door:!!st.link}))}}),
     walls:s.chains.filter(c=>c.steps.length).map(c=>({pts:fullPts(c).map(P),closed:!!c.closed,room:c.name||''})),
@@ -1209,7 +1237,8 @@ function buildDxf(){const s=P3(),E=[],X=x=>(x*10).toFixed(1),Y=y=>(-y*10).toFixe
   s.beams.forEach(bm=>{const p1=refPt(bm.r1),p2=refPt(bm.r2);if(!p1||!p2)return;const L=Math.hypot(p2[0]-p1[0],p2[1]-p1[1])||1,u=[(p2[0]-p1[0])/L,(p2[1]-p1[1])/L],n=[-u[1],u[0]],w=(+bm.w||30)/2;
     pl('S-BEAM',[[p1[0]+n[0]*w,p1[1]+n[1]*w],[p2[0]+n[0]*w,p2[1]+n[1]*w],[p2[0]-n[0]*w,p2[1]-n[1]*w],[p1[0]-n[0]*w,p1[1]-n[1]*w]],true,'DASHED');text('S-BEAM',[(p1[0]+p2[0])/2,(p1[1]+p2[1])/2],`樑 寬${bm.w||'?'} 下${bm.bh||'?'}${bm.note?' '+bm.note:''}`,8,rot(u))});
   const shL=[];s.sheets.forEach((sh,i)=>{const lay='SHEET'+(i+1);shL.push([lay,sh.name]);sh.strokes.forEach(st=>pl(lay,st.p));sh.stamps.forEach(m=>{const k=STAMPS[m.k]||STAMPS.spr;E.push('0','CIRCLE','8',lay,'10',X(m.x),'20',Y(m.y),'30','0','40','100.0');text(lay,[m.x,m.y],k[0],5)})});
-  const b=skBox();text('A-TITL',[b.x0,b.y0-45],`${S.name||''}　丈量圖　${S.date||''}${S.time?' '+S.time:''}`,16,0,1);text('A-TITL',[b.x0,b.y0-25],'單位 mm；線＝室內面；估＝目測或未實量',7,0,1);
+  const b=skBox(),nv=northV();if(nv){const C=[b.x1+60,b.y0-40],P=(k,m)=>[C[0]+nv[0]*k-nv[1]*m,C[1]+nv[1]*k+nv[0]*m];E.push('0','CIRCLE','8','A-TITL','10',X(C[0]),'20',Y(C[1]),'30','0','40','300.0');pl('A-TITL',[P(25,0),P(-10,-9),P(-3,0),P(-10,9)],true);text('A-TITL',P(38,0),'北(大門)',8)}
+  text('A-TITL',[b.x0,b.y0-45],`${S.name||''}　丈量圖　${S.date||''}${S.time?' '+S.time:''}`,16,0,1);text('A-TITL',[b.x0,b.y0-25],'單位 mm；線＝室內面；估＝目測或未實量',7,0,1);
   const LAY=[['A-WALL',7,'CONTINUOUS'],['A-DOOR',30,'CONTINUOUS'],['A-GLAZ',4,'CONTINUOUS'],['A-OPEN',8,'DASHED'],['S-BEAM',1,'DASHED'],['A-DIMS',3,'CONTINUOUS'],['A-ROOM',2,'CONTINUOUS'],['A-NOTE',6,'CONTINUOUS'],['A-GAP',1,'CONTINUOUS'],['A-TITL',7,'CONTINUOUS'],...shL.map(([l])=>[l,5,'CONTINUOUS'])];
   const out=['0','SECTION','2','HEADER','9','$ACADVER','1','AC1009','9','$INSUNITS','70','4','9','$DWGCODEPAGE','3','ANSI_950','0','ENDSEC',
     '0','SECTION','2','TABLES','0','TABLE','2','LTYPE','70','2','0','LTYPE','2','CONTINUOUS','70','0','3','Solid line','72','65','73','0','40','0.0',
@@ -1266,7 +1295,7 @@ function renderSet(m){
     <div class="row">${f('switch_h','開關離地')}${f('ac_h','冷氣孔離地')}${f('panel_h','電箱離地')}</div></div>
     <div class="card"><h3>插座、開關預設量法</h3><div class="row"><div class="f"><label>離地量到</label><select data-setS="def_vref">${Object.entries(VREF).map(([k,v])=>`<option value="${k}" ${st.def_vref===k?'selected':''}>${v}</option>`).join('')}</select></div><div class="f"><label>離左量到</label><select data-setS="def_href">${Object.entries(HREF).map(([k,v])=>`<option value="${k}" ${st.def_href===k?'selected':''}>${v}</option>`).join('')}</select></div></div></div>
     <div class="card"><h3>舊版畫面</h3><p class="muted">之前一間一間填的表單還在這裡。</p><div class="row"><button class="b s" id="goRooms">房間表單</button><button class="b s" id="goPlan">舊平面示意</button></div><div class="row">${f('wall','舊版拼合用牆厚 cm')}</div></div>
-    <p class="muted">昇暉丈量 v3.6（12/19）　資料只存在這支手機，不會上傳。</p>`;
+    <p class="muted">昇暉丈量 v3.7（12/19）　資料只存在這支手機，不會上傳。</p>`;
   m.querySelectorAll('[data-setS]').forEach(i=>i.oninput=()=>{S.settings[i.dataset.setS]=i.value;save()});
   m.querySelectorAll('[data-set]').forEach(i=>i.oninput=()=>{S.settings[i.dataset.set]=+i.value;save()});
   $('#goRooms').onclick=()=>setTab('rooms');$('#goPlan').onclick=()=>setTab('plan');
