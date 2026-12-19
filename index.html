@@ -725,7 +725,15 @@ function drawMini(){const box=$('#skMini'),sv=$('#skMiniSvg'),zb=$('#skZb'),el=$
   if(!s.chains.some(c=>c.steps.length)){box.style.display='none';zb.style.top='6px';sk.mini=null;return}box.style.display='block';zb.style.top='112px';
   const W=124,H=100,Rq=p=>ROT(p,vr()),rp=skPts().map(Rq),b=rp.length?bbox(rp):{x0:-200,y0:-200,x1:400,y1:400},bw=Math.max(100,b.x1-b.x0),bh=Math.max(100,b.y1-b.y0),sc=Math.min((W-14)/bw,(H-16)/bh),ox=(W-bw*sc)/2-(b.x0-(b.x0+b.x1-bw)/2)*sc,oy=(H-2-bh*sc)/2-(b.y0-(b.y0+b.y1-bh)/2)*sc;
   sk.mini={sc,ox,oy,x0:b.x0,y0:b.y0};const Mr=p=>[(p[0]-b.x0)*sc+ox,(p[1]-b.y0)*sc+oy],M=p=>Mr(Rq(p)),pl=pts=>pts.map(p=>M(p).map(F1).join(',')).join(' ');let o='';
-  s.chains.forEach(c=>{if(!c.steps.length)return;const fp=fullPts(c);o+=c.closed?`<polygon points="${pl(fp)}" fill="#e2e8f0" stroke="#1e293b" stroke-width="1.3"/>`:`<polyline points="${pl(fp)}" fill="none" stroke="#1e293b" stroke-width="1.3"/>`});
+  s.chains.forEach(c=>{if(c.closed&&c.steps.length)o+=`<polygon points="${pl(fullPts(c))}" fill="#e2e8f0"/>`});
+  const Lm=(p,q,c,w,x)=>`<line x1="${F1(p[0])}" y1="${F1(p[1])}" x2="${F1(q[0])}" y2="${F1(q[1])}" stroke="${c}" stroke-width="${w}" ${x||''}/>`;
+  segs().forEach(g=>{const K=g.s.kind,a=M(g.a),b=M(g.b);
+    if(+g.s.rise>0){o+=`<polyline points="${pl(arcOf(g))}" fill="none" stroke="#1e293b" stroke-width="1.3"/>`;return}
+    if(K==='wall')o+=Lm(a,b,'#1e293b',1.3);
+    else if(K==='window')o+=Lm(a,b,'#0891b2',3)+Lm(a,b,'#fff',.8);
+    else if(K==='opening')o+=Lm(a,b,'#64748b',1,'stroke-dasharray="2 1.5"');
+    else if(K==='door'&&!g.s.link){const n=RV(segN(g)),jt=(+g.s.t||12)*sc;o+=Lm(a,b,'#fed7aa',1)+Lm(a,[a[0]+n[0]*jt,a[1]+n[1]*jt],'#1e293b',1.2)+Lm(b,[b[0]+n[0]*jt,b[1]+n[1]*jt],'#1e293b',1.2);
+      doorParts(a,b,n,g.s,jt).forEach(q=>{if(q.t==='arc'){const cr=(q.p1[0]-q.c[0])*(q.p2[1]-q.c[1])-(q.p1[1]-q.c[1])*(q.p2[0]-q.c[0]);o+=`<path d="M${F1(q.c[0])},${F1(q.c[1])} L${F1(q.p1[0])},${F1(q.p1[1])} A${F1(q.r)},${F1(q.r)} 0 0 ${cr>0?1:0} ${F1(q.p2[0])},${F1(q.p2[1])} Z" fill="rgba(234,88,12,.15)" stroke="#ea580c" stroke-width=".9"/>`}else o+=Lm(q.p[0],q.p[1],'#ea580c',q.t==='panel'?1.8:1.1)})}});
   s.beams.forEach(bm=>{const p1=refPt(bm.r1),p2=refPt(bm.r2);if(p1&&p2){const a=M(p1),c=M(p2);o+=`<line x1="${F1(a[0])}" y1="${F1(a[1])}" x2="${F1(c[0])}" y2="${F1(c[1])}" stroke="#dc2626" stroke-width="1" stroke-dasharray="3 2"/>`}});
   const pb=($('#skP')&&$('#skP').offsetHeight)||0,v0=Mr([sk.v.x,sk.v.y]),v1=Mr([sk.v.x+el.clientWidth/sk.v.s,sk.v.y+(el.clientHeight-pb)/sk.v.s]);
   if(v0[0]>3||v0[1]>3||v1[0]<W-3||v1[1]<H-3)o+=`<rect x="${F1(v0[0])}" y="${F1(v0[1])}" width="${F1(v1[0]-v0[0])}" height="${F1(v1[1]-v0[1])}" fill="rgba(234,88,12,.08)" stroke="#ea580c" stroke-width="1.5"/>`;
@@ -1317,7 +1325,7 @@ function renderSet(m){
     <div class="row">${f('switch_h','開關離地')}${f('ac_h','冷氣孔離地')}${f('panel_h','電箱離地')}</div></div>
     <div class="card"><h3>插座、開關預設量法</h3><div class="row"><div class="f"><label>離地量到</label><select data-setS="def_vref">${Object.entries(VREF).map(([k,v])=>`<option value="${k}" ${st.def_vref===k?'selected':''}>${v}</option>`).join('')}</select></div><div class="f"><label>離左量到</label><select data-setS="def_href">${Object.entries(HREF).map(([k,v])=>`<option value="${k}" ${st.def_href===k?'selected':''}>${v}</option>`).join('')}</select></div></div></div>
     <div class="card"><h3>舊版畫面</h3><p class="muted">之前一間一間填的表單還在這裡。</p><div class="row"><button class="b s" id="goRooms">房間表單</button><button class="b s" id="goPlan">舊平面示意</button></div><div class="row">${f('wall','舊版拼合用牆厚 cm')}</div></div>
-    <p class="muted">昇暉丈量 v3.9（12/19）　資料只存在這支手機，不會上傳。</p>`;
+    <p class="muted">昇暉丈量 v3.10（12/19）　資料只存在這支手機，不會上傳。</p>`;
   m.querySelectorAll('[data-setS]').forEach(i=>i.oninput=()=>{S.settings[i.dataset.setS]=i.value;save()});
   m.querySelectorAll('[data-set]').forEach(i=>i.oninput=()=>{S.settings[i.dataset.set]=+i.value;save()});
   $('#goRooms').onclick=()=>setTab('rooms');$('#goPlan').onclick=()=>setTab('plan');
