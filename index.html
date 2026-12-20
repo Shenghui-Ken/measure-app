@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="only light">
 <meta name="theme-color" content="#1f3a5f">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
@@ -52,6 +53,8 @@ button.b.sm{padding:8px 10px;min-height:36px;font-size:14px}
 #ann .bar button{flex:1}
 #planwrap{background:#fff;border-radius:12px;overflow:hidden;touch-action:none}
 svg text{user-select:none;-webkit-user-select:none}
+:root{color-scheme:only light}
+.toast button{margin-left:12px;background:#fbbf24;color:#111;border:0;border-radius:14px;padding:6px 14px;font-size:15px;font-weight:700}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:90px;background:#111d;color:#fff;padding:10px 16px;border-radius:20px;z-index:99;font-size:15px}
 </style>
 </head>
@@ -100,6 +103,8 @@ let saveT=null;
 function save(){clearTimeout(saveT);saveT=setTimeout(()=>DB.set('project',S).catch(e=>toast('儲存失敗：'+e)),300)}
 function newProject(){return {name:'',date:new Date().toISOString().slice(0,10),settings:{...DEFAULT_SETTINGS},rooms:[]}}
 function newRoom(name){return {id:uid(),name:name||'新房間',L:'',W:'',H:'',est:{},notches:[],openings:[],parapets:[],beams:[],utils:[],photos:[],notes:'',pos:null}}
+function toastAct(t,lb,fn){document.querySelectorAll('.toast.act').forEach(e=>e.remove());const e=document.createElement('div');e.className='toast act';e.textContent=t;const b=document.createElement('button');b.textContent=lb;b.onclick=()=>{e.remove();fn()};e.appendChild(b);document.body.appendChild(e);setTimeout(()=>e.remove(),7000)}
+const CN=i=>i<20?'①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳'[i]:'('+(i+1)+')';
 function toast(t){const e=document.createElement('div');e.className='toast';e.textContent=t;document.body.appendChild(e);setTimeout(()=>e.remove(),2200)}
 
 /* ============ 幾何 ============ */
@@ -651,6 +656,8 @@ function skSVG(W,H,v,o){
     out.push(L2(q.pc,ep,'#6B7280',.75)+`<rect x="${f1(q.box[0])}" y="${f1(q.box[1])}" width="${f1(TW)}" height="${f1(TH)}" rx="4" fill="#fff" stroke="#E5E7EB" stroke-width="1"/>`+`<text x="${f1(q.cx)}" y="${f1(q.cy+.5)}" font-family="${FF}" font-size="${f1(fs)}" font-weight="500" fill="#374151" text-anchor="middle" dominant-baseline="middle">${esc(t)}</text>`)});
   s.cols.forEach(k=>{const q=colPoly(k).map(SP),sel=!o.exp&&sk.pick&&sk.pick.col===k.id,sc=base?'#94a3b8':sel?'#f59e0b':'#111827';out.push(`<polygon points="${q.map(p=>p.map(f1).join(',')).join(' ')}" fill="${base?'#f1f5f9':'#E5E7EB'}" stroke="${sc}" stroke-width="${sel?3:1.2}"/><line x1="${f1(q[0][0])}" y1="${f1(q[0][1])}" x2="${f1(q[2][0])}" y2="${f1(q[2][1])}" stroke="#6B7280" stroke-width=".75"/><line x1="${f1(q[1][0])}" y1="${f1(q[1][1])}" x2="${f1(q[3][0])}" y2="${f1(q[3][1])}" stroke="#6B7280" stroke-width=".75"/>`);
     if(!base){const c0=SP([k.x,k.y]),hh=(+k.d||40)/2*v.s;if(o.exp||hh>8)out.push(T(c0[0],c0[1]+hh+9*zf,`柱${k.w||'?'}×${k.d||'?'}`,'#374151',10*zf,'500'))}});
+  if(!o.exp&&sk.mark){const mc=cById(sk.mark.c);if(mc){const q=cPts(mc);(sk.mark.nums||[]).forEach(j=>{if(!q[j+1])return;const a=SP(q[j]),b=SP(q[j+1]),hi=(sk.mark.hi||[]).includes(j),m=[(a[0]+b[0])/2,(a[1]+b[1])/2];
+      if(hi)out.push(L2(a,b,'#16a34a',7,'stroke-linecap="round" opacity=".75"'));out.push(`<circle cx="${f1(m[0])}" cy="${f1(m[1])}" r="11" fill="${hi?'#16a34a':'#fff'}" stroke="${hi?'#fff':'#111827'}" stroke-width="1.5"/><text x="${f1(m[0])}" y="${f1(m[1]+.5)}" font-size="12" font-weight="700" fill="${hi?'#fff':'#111827'}" text-anchor="middle" dominant-baseline="middle">${j+1}</text>`)})}}
   if(!o.exp&&sk.aoMark){const a=SP(sk.aoMark);out.push(`<circle cx="${f1(a[0])}" cy="${f1(a[1])}" r="9" fill="#16a34a" opacity=".85"/>`)}
   if(!base){const cl=[];s.photos.forEach((p,i)=>{const a=SP([p.x,p.y]),k=cl.find(q=>Math.hypot(q.x-a[0],q.y-a[1])<(o.exp?40:36));if(k)k.items.push(i);else cl.push({x:a[0],y:a[1],items:[i]})});
     if(!o.exp)sk.phCl=cl;
@@ -754,7 +761,7 @@ function addOpenSheet(c,i){const s=c.steps[i],L=+s.len||0,o={kind:'window',from:
     d.querySelector('#aoOk').onclick=()=>{const off=+o.off||0,w=+o.w||0;if(!w)return toast('填寬度');const st0=o.from?L-off-w:off;if(st0<-0.05||st0+w>L+0.05)return toast('超過這面牆的長度');
       skPush();const j=splitStep(c,i,Math.max(0,st0),w,o.kind);sk.aoMark=null;save();hideSheet(true);skRefresh();segSheet(c,j);toast('已加上，其他牆不動')}})};draw()}
 /* 刪線留缺口：其他牆位置不動 */
-function gapOut(c,i){const s=c.steps[i],S3=P3(),n=c.steps.length;if(s.kind==='door'){freezeAnchored(a=>a.door===s.id);if(S3.mainDoor===s.id)S3.mainDoor=null}
+function gapOut(c,i){const s=c.steps[i],S3=P3(),n=c.steps.length,prev=JSON.parse(JSON.stringify(s));delete prev.prev;if(s.kind==='door'){freezeAnchored(a=>a.door===s.id);if(S3.mainDoor===s.id)S3.mainDoor=null}
   S3.beams=S3.beams.filter(b=>!(b.r1.c===c.id&&b.r1.i===i)&&!(b.r2.c===c.id&&b.r2.i===i));freezeAnchored(a=>a.c===c.id&&a.t!=null&&a.i===i);
   if(!c.closed&&i===n-1){c.steps.pop();return}
   const pts=cPts(c),st=pts[0];
@@ -762,8 +769,8 @@ function gapOut(c,i){const s=c.steps[i],S3=P3(),n=c.steps.length;if(s.kind==='do
     if(k){if(c.anchor)delete c.anchor;c.start=pts[k].map(r1);c.steps=c.steps.slice(k).concat(c.steps.slice(0,k));const mi=x=>((x-k)%n+n)%n;
       S3.beams.forEach(b=>[b.r1,b.r2].forEach(r=>{if(r.c===c.id)r.i=mi(r.i)}));
       S3.chains.forEach(x=>{const a=x.anchor;if(!a||a.c!==c.id||a.door)return;if(a.v!=null)a.v=mi(a.v%n);else if(a.t!=null)a.i=mi(a.i)})}
-    c.steps[n-1]={id:uid(),kind:'gap',dir:'T',to:[0,0],est:{}};return}
-  c.steps[i]={id:uid(),kind:'gap',dir:'T',to:[r1(pts[i+1][0]-st[0]),r1(pts[i+1][1]-st[1])],est:{}}}
+    c.steps[n-1]={id:uid(),kind:'gap',dir:'T',to:[0,0],est:{},prev};return}
+  c.steps[i]={id:uid(),kind:'gap',dir:'T',to:[r1(pts[i+1][0]-st[0]),r1(pts[i+1][1]-st[1])],est:{},prev}}
 function beamSnap(b){if(b.along)return;const c1=cById(b.r1.c);if(!c1)return;const q=cPts(c1),A=q[b.r1.i],B=q[b.r1.i+1];if(!A||!B)return;
   const L1=Math.hypot(B[0]-A[0],B[1]-A[1])||1,u1=[(B[0]-A[0])/L1,(B[1]-A[1])/L1],p1=refPt(b.r1),p2=refPt(b.r2)||p1;let nn=[-u1[1],u1[0]];if((p2[0]-p1[0])*nn[0]+(p2[1]-p1[1])*nn[1]<0)nn=[-nn[0],-nn[1]];
   const tp=(p2[0]-p1[0])*nn[0]+(p2[1]-p1[1])*nn[1];let best=null;segs().forEach(g=>{if(g.s.kind==='gap'||(g.c.id===b.r1.c&&g.i===b.r1.i)||!g.L)return;const ex=g.b[0]-g.a[0],ey=g.b[1]-g.a[1],den=nn[0]*ey-nn[1]*ex;if(Math.abs(den)<1e-9)return;const qx=g.a[0]-p1[0],qy=g.a[1]-p1[1],t=(qx*ey-qy*ex)/den,u=(qx*nn[1]-qy*nn[0])/den;
@@ -845,6 +852,11 @@ function fitView(extra){const el=$('#skCv');if(!el)return;const pb=($('#skP')&&$
   if(!mini){const sc=Math.min((W-70)/bw,(H-90)/bh,cap);sk.v={s:sc,x:cx-W/2/sc,y:cy-(H/2+15)/sc,r};return}
   const zb=$('#skZb'),top=zb&&zb.offsetHeight?zb.offsetTop+zb.offsetHeight+8:280,Wu=W-142,sA=Math.min((Wu-64)/bw,(H-90)/bh,cap),sB=Math.min((W-70)/bw,(H-top-50)/bh,cap);
   if(sA>=sB)sk.v={s:sA,x:cx-(10+Wu/2)/sA,y:cy-(H/2+15)/sA,r};else sk.v={s:sB,x:cx-W/2/sB,y:cy-(top+(H-top)/2)/sB,r}}
+/* 下方視窗打開時，確認要看的牆在視窗上方看得到；看不到就把整張圖縮進上方空間 */
+function fitAboveSheet(need){const el=$('#skCv'),d=$('#sheet');if(!el||!d||d.style.display==='none'||!sk.v)return;const er=el.getBoundingClientRect(),avail=d.getBoundingClientRect().top-er.top-8,W=el.clientWidth;if(avail<110)return;
+  const r=vr(),scr=p=>{const q=ROT(p,r);return [(q[0]-sk.v.x)*sk.v.s,(q[1]-sk.v.y)*sk.v.s]};if((need||[]).length&&need.every(p=>{const a=scr(p);return a[0]>14&&a[0]<W-14&&a[1]>14&&a[1]<avail-14}))return;
+  if(!sk.vPrev)sk.vPrev={...sk.v};const pts=skPts().map(p=>ROT(p,r)),b=bbox(pts),bw=Math.max(100,b.x1-b.x0),bh=Math.max(100,b.y1-b.y0),Wu=W-150,sc=Math.min((Wu-50)/bw,(avail-50)/bh);sk.v={s:sc,x:(b.x0+b.x1)/2-(Wu/2+8)/sc,y:(b.y0+b.y1)/2-avail/2/sc,r};skDraw()}
+const segMid=(c,j)=>{const q=cPts(c);return q[j+1]?[(q[j][0]+q[j+1][0])/2,(q[j][1]+q[j+1][1])/2]:q[j]};
 function skDraw(){const svg=$('#skSvg'),el=$('#skCv');if(!svg||!el||!sk.v)return;svg.innerHTML=skSVG(el.clientWidth,el.clientHeight,sk.v,{sheet:sk.sheet});drawMini();
   const hh=$('#skHint');if(!hh)return;const s=P3(),pc=s.pen&&cById(s.pen);let h;
   if(sk.sheet>=0)h='觸控筆畫線；手指拖曳移動、兩指縮放。選「印章」點一下就蓋，會自動計數。';
@@ -1022,7 +1034,7 @@ function skKey(k){const s=P3();
 function sheet(html,bind){let d=$('#sheet');if(!d){d=document.createElement('div');d.id='sheet';document.body.appendChild(d)}
   d.style.cssText='position:fixed;left:0;right:0;bottom:0;z-index:60;background:#fff;border-radius:16px 16px 0 0;box-shadow:0 -4px 20px #0003;padding:12px 12px calc(12px + env(safe-area-inset-bottom));max-height:72vh;overflow:auto';
   d.innerHTML=html;d.style.display='block';bind(d)}
-function hideSheet(quiet){const d=$('#sheet');if(d)d.style.display='none';sk.pick=null;sk.aoMark=null;if(!quiet)skRefresh()}
+function hideSheet(quiet){const d=$('#sheet');if(d)d.style.display='none';sk.pick=null;sk.aoMark=null;sk.mark=null;if(sk.vPrev){sk.v=sk.vPrev;sk.vPrev=null}if(!quiet)skRefresh()}
 const nIn=(f,l,v,est)=>`<div class="f num"><label>${l}</label><input type="number" inputmode="decimal" data-sf="${f}" value="${esc(v)}"><button class="est ${est?'on':''}" data-se="${f}" tabindex="-1">估</button></div>`;
 const adjRow=f=>`<div class="chips" style="margin-bottom:6px">${[-10,-5,-1,1,5,10].map(x=>`<button class="chip" data-adj="${f}|${x}" style="min-width:44px">${x>0?'+':''}${x}</button>`).join('')}</div>`;
 function bindSheetFields(d,o,after){
@@ -1043,7 +1055,7 @@ function segSheet(c,i,isNew){const s=c.steps[i];if(!s)return;s.est=s.est||{};sk.
   const gapTxt=()=>{if(!c.closed)return '';const g=gapOf(c),d=Math.hypot(g[0],g[1]);return d<0.5?'✅ 這個空間是接合的':`⚠ 這個空間現在差 ${r1(d)} cm（橫 ${Math.abs(g[0])}、直 ${Math.abs(g[1])}）`};
   let b='';
   if(s.dir==='V')b+=`<div class="row">${nIn('dx','橫向（往右＋、往左－）',s.dx,s.est.dx)}${nIn('dy','直向（往下＋、往上－）',s.dy,s.est.dy)}</div>`;
-  else if(s.dir==='T')b+=`<p style="margin:0 0 6px;font-size:14px">${K==='gap'?'這是刪掉後留下的缺口：':'自動連接兩端的牆：'}長 <b>${(()=>{const q=cPts(c);return fmt(Math.hypot(q[i+1][0]-q[i][0],q[i+1][1]-q[i][1]))})()}</b> cm<br><span class="muted">改旁邊的牆，這段會自動跟著連過去。</span></p>${K==='gap'?'<div class="row" style="margin-bottom:6px"><button class="b g" id="shJoin" style="flex:1">接成牆（兩個端點直接連起來）</button></div>':''}`;
+  else if(s.dir==='T')b+=`<p style="margin:0 0 6px;font-size:14px">${K==='gap'?'這是刪掉後留下的缺口：':'自動連接兩端的牆：'}長 <b>${(()=>{const q=cPts(c);return fmt(Math.hypot(q[i+1][0]-q[i][0],q[i+1][1]-q[i][1]))})()}</b> cm<br><span class="muted">改旁邊的牆，這段會自動跟著連過去。</span></p>${K==='gap'?`<p style="margin:0 0 6px;font-size:14px;color:#b45309">刪錯了？可以用下面的方法補回來（或按右上 ↶ 復原）：</p><div style="display:flex;flex-direction:column;gap:6px;margin-bottom:6px">${s.prev&&DIRV[s.prev.dir]?`<button class="b g" id="shRest">改回刪掉前的${SKIND[s.prev.kind]||'牆'}（${dA(s.prev.dir)} ${fmt(s.prev.len)}）</button>`:''}<button class="b ${s.prev&&DIRV[s.prev.dir]?'s':'g'}" id="shJoin">接成牆（兩個端點直接連起來，可變斜牆）</button><button class="b s" id="shJoinO">接成開口（沒有牆、空著）</button></div>`:''}`;
   else b+=`<div class="row">${nIn('len',lenL+' cm',s.len,s.est.len)}${s.dir==='A'?nIn('ang','角度°（→0 ↑90）',s.ang,false):''}</div>${adjRow('len')}`;
   if(K==='door')b+=`<div class="row">${nIn('h','門高',s.h,s.est.h)}${nIn('t','門厚＝牆厚',s.t,s.est.t)}</div>${s.link?'<p class="muted" style="margin:0 0 6px">開門方向請到原本那扇門改。</p>':`<label>開門方式（點圖選）</label><div style="display:flex;flex-wrap:wrap;gap:5px;margin-bottom:6px">${(()=>{const g=segs().find(x=>x.c===c&&x.i===i);return g?DOPTS.map(o=>doorIcon(g,o,(s.dt||'swing')===o.dt&&(o.dt==='slide'||(s.sw||0)===o.sw))).join(''):''})()}</div>`}<div class="chips">${s.link?'':'<button class="chip" id="shThru" style="background:#ffedd5;color:#9a3412">穿過這扇門，畫隔壁 →</button>'}${s.link?'':`<button class="chip" id="shMain" style="${P3().mainDoor===s.id?'background:#dc2626;color:#fff':''}">${P3().mainDoor===s.id?'✓ 大門':'🚪 設為大門'}</button>`}</div>`;
   if(K==='window')b+=`<div class="row">${nIn('sill','窗台離地',s.sill,s.est.sill)}${nIn('h','窗高',s.h,s.est.h)}</div>`;
@@ -1057,8 +1069,8 @@ function segSheet(c,i,isNew){const s=c.steps[i];if(!s)return;s.est=s.est||{};sk.
     <p id="shGap" style="margin:0 0 6px;font-size:13px;color:#b45309">${gapTxt()}</p>${b}
     <div class="row" style="margin-top:4px;flex-wrap:wrap">${isNew?'':(K==='wall'&&DIRV[s.dir]&&!(+s.rise>0)?'<button class="b g sm" id="shAddO">＋在這面牆加門窗</button>':'')+'<button class="b s sm" id="shInsB">在前面插入</button><button class="b s sm" id="shIns">在後面插入</button>'+(K==='gap'?'':'<button class="b r sm" id="shGapDel">刪掉（其他牆不動）</button>')+'<button class="b s sm" id="shDel">刪掉（後面接上來）</button>'}${c.closed&&gapD(c)>=0.5?'<button class="b s sm" id="shCl">閉合處理</button>':''}<div style="flex:1"></div><button class="b g" id="shOk">完成</button></div>
     <p class="muted" style="margin:6px 0 0">${pj>=0?'選「固定不動」：只有這段和吸收差距的那段會變，其他位置不動。':'改了數字，後面接著的牆、門窗、隔壁房間都會跟著移動。'}</p>`,d=>{
-    const kpTxt=()=>{const e=d.querySelector('#shKp');if(!e)return;const ps=c.steps[pj];e.innerHTML=sk.keep?`差距由 <b>第 ${pj+1} 段 ${dA(ps.dir)}</b> 吸收（現在 ${fmt(ps.len)}${(+ps.len||0)!==pBase?`，原本 ${fmt(pBase)}`:''}）`:'這段後面的牆、門窗、隔壁房間會一起移動'};kpTxt();
-    const applyKeep=()=>{if(!sk.keep||pj<0)return;const ps=c.steps[pj],dX=DIRV[s.dir][ax]*((+s.len||0)-base),nl=r1(pBase-dX/DIRV[ps.dir][ax]);if(nl<=0){toast(`第 ${pj+1} 段會變成 0 或負的，改不了這麼多`);return}ps.len=nl;syncLinks(ps);kpTxt()};
+    const kpTxt=()=>{const e=d.querySelector('#shKp');if(!e)return;const ps=c.steps[pj];sk.mark=sk.keep?{c:c.id,nums:[pj],hi:[pj]}:null;skDraw();if(sk.keep)setTimeout(()=>fitAboveSheet([segMid(c,pj),segMid(c,i)]),0);e.innerHTML=sk.keep?`差距由圖上<b style="color:#16a34a">綠色 ${CN(pj)} 那段</b>（${dA(ps.dir)}）吸收（現在 ${fmt(ps.len)}${(+ps.len||0)!==pBase?`，原本 ${fmt(pBase)}`:''}）`:'這段後面的牆、門窗、隔壁房間會一起移動'};kpTxt();
+    const applyKeep=()=>{if(!sk.keep||pj<0)return;const ps=c.steps[pj],dX=DIRV[s.dir][ax]*((+s.len||0)-base),nl=r1(pBase-dX/DIRV[ps.dir][ax]);if(nl<=0){toast(`綠色 ${CN(pj)} 那段會變成 0 或負的，改不了這麼多`);return}ps.len=nl;syncLinks(ps);kpTxt()};
     bindSheetFields(d,s,()=>{applyKeep();syncLinks(s);const e=d.querySelector('#shGap');if(e)e.textContent=gapTxt()});
     d.querySelectorAll('[data-kp]').forEach(x=>x.onclick=()=>{sk.keep=x.dataset.kp==='1';base=+s.len||0;pBase=pj>=0?+c.steps[pj].len||0:0;d.querySelectorAll('[data-kp]').forEach(y=>y.style.cssText=(y.dataset.kp==='1')===sk.keep?ON:'');kpTxt()});
     const nav=dI=>{const L=P3().last;save();hideSheet(true);segSheet(c,(i+dI+c.steps.length)%c.steps.length)};
@@ -1075,8 +1087,10 @@ function segSheet(c,i,isNew){const s=c.steps[i];if(!s)return;s.est=s.est||{};sk.
     if(q('#shIns'))q('#shIns').onclick=()=>{sk.ins={c:c.id,i};sk.tool='draw';const dd=$('#sheet');dd.style.display='none';sk.pick={c:c.id,i};skRefresh();toast('插入模式：按方向＋長度，會接在這段後面')};
     if(q('#shCl'))q('#shCl').onclick=()=>gapSheet(c);
     if(q('#shAddO'))q('#shAddO').onclick=()=>{hideSheet(true);addOpenSheet(c,i)};
-    if(q('#shJoin'))q('#shJoin').onclick=()=>{skPush();s.kind='wall';save();hideSheet(true);skRefresh();toast('已接成牆');checkAfter(c)};
-    if(q('#shGapDel'))q('#shGapDel').onclick=()=>{skPush();gapOut(c,i);save();hideSheet();toast('已刪掉，其他牆不動；紅色虛線是缺口，改旁邊的牆或點缺口「接成牆」')};
+    if(q('#shRest'))q('#shRest').onclick=()=>{skPush();const pv=s.prev;c.steps[i]={...pv};save();hideSheet(true);skRefresh();toast('已改回原本的'+(SKIND[pv.kind]||'牆'));checkAfter(c)};
+    if(q('#shJoinO'))q('#shJoinO').onclick=()=>{skPush();s.kind='opening';delete s.prev;save();hideSheet(true);skRefresh();toast('已接成開口')};
+    if(q('#shJoin'))q('#shJoin').onclick=()=>{skPush();s.kind='wall';delete s.prev;save();hideSheet(true);skRefresh();toast('已接成牆');checkAfter(c)};
+    if(q('#shGapDel'))q('#shGapDel').onclick=()=>{skPush();gapOut(c,i);save();hideSheet();toastAct('已刪掉，其他牆不動（紅虛線＝缺口，點它可補回）','復原',skUndo)};
     if(q('#shDel'))q('#shDel').onclick=()=>{skPush();if(s.kind==='door')freezeAnchored(a=>a.door===s.id);c.steps.splice(i,1);shiftRefs(c,i,-1);
       const S3=P3();if(!c.steps.length){freezeAnchored(a=>a.c===c.id);S3.chains=S3.chains.filter(x=>x!==c);if(S3.pen===c.id)S3.pen=null}save();hideSheet()}})}
 
@@ -1085,19 +1099,20 @@ function gapSheet(c){const [gx,gy]=gapOf(c),d=Math.hypot(gx,gy);
   if(d<0.5)return finishClose(c);
   const ws=ax=>c.steps.map((s,i)=>({s,i})).filter(o=>o.s.kind==='wall'&&!(+o.s.rise>0)&&DIRV[o.s.dir]&&DIRV[o.s.dir][ax]!==0);
   const Hh=ws(0),Vv=ws(1),need=(gx?Hh.length:1)&&(gy?Vv.length:1),eH=Hh.filter(o=>o.s.est&&o.s.est.len),eV=Vv.filter(o=>o.s.est&&o.s.est.len),canE=(gx?eH.length:1)&&(gy?eV.length:1);
-  const opt=(o)=>`<option value="${o.i}">第${o.i+1}段 ${dA(o.s.dir)} ${fmt(o.s.len)}${o.s.est&&o.s.est.len?'（估）':''}</option>`;
+  const opt=(o)=>`<option value="${o.i}">${CN(o.i)} ${dA(o.s.dir)} ${fmt(o.s.len)}${o.s.est&&o.s.est.len?'（估）':''}</option>`;
   sheet(`<h3 style="margin:0 0 6px">閉合：還差 ${r1(d)} cm</h3>
     <p style="margin:0 0 8px;font-size:14px">${gx?dA(gx>0?'R':'L')+' '+Math.abs(gx):''}　${gy?dA(gy>0?'D':'U')+' '+Math.abs(gy):''}</p>
     ${d>5?'<p style="margin:0 0 8px;color:#b45309;font-size:14px">⚠ 差超過 5 cm，可能有一段量錯或漏量（例如漏了柱子凹凸、門框）。建議先複查，或用「我指定」改那段。</p>':'<p class="muted" style="margin:0 0 8px">差 5 cm 內，屬正常誤差，建議「平均分攤」。</p>'}
     <div style="display:flex;flex-direction:column;gap:6px">
       <button class="b ${d<=5?'g':'s'}" data-cl="avg" ${need?'':'disabled style="opacity:.4"'}>平均分攤到各面牆（門窗寬度不動）</button>
       <button class="b s" data-cl="est" ${canE?'':'disabled style="opacity:.4"'}>只改標「估」的牆</button>
-      <div style="border:1px solid #e5e7eb;border-radius:10px;padding:8px"><b style="font-size:14px">我指定哪一段吸收</b>
+      <div style="border:1px solid #e5e7eb;border-radius:10px;padding:8px"><b style="font-size:14px">我指定哪一段吸收</b><div class="muted" style="font-size:12px">圖上有編號圓圈，選中的那段會變綠色</div>
         <div class="row" style="margin:6px 0">${gx?`<div class="f"><label>${dA('R')}${dA('L')} 差給</label><select id="pkH">${Hh.map(opt).join('')}</select></div>`:''}${gy?`<div class="f"><label>${dA('D')}${dA('U')} 差給</label><select id="pkV">${Vv.map(opt).join('')}</select></div>`:''}</div>
         <button class="b s sm" data-cl="pick" ${need?'':'disabled style="opacity:.4"'}>套用</button></div>
       <button class="b s" data-cl="add">補一段牆接回起點</button>
       <button class="b s" data-cl="keep">先不管，保留缺口（圖上標紅色「差」）</button>
       <button class="b s sm" data-cl="no">取消</button></div>`,dd=>{
+    const mk=()=>{const h=dd.querySelector('#pkH'),v=dd.querySelector('#pkV');sk.mark={c:c.id,nums:[...new Set([...(gx?Hh:[]),...(gy?Vv:[])].map(o=>o.i))],hi:[h&&+h.value,v&&+v.value].filter(x=>x!=null&&x!==false&&!isNaN(x))};skDraw();fitAboveSheet(sk.mark.nums.map(j=>segMid(c,j)))};dd.style.maxHeight='58vh';mk();dd.querySelectorAll('select').forEach(e=>e.onchange=mk);
     dd.querySelectorAll('[data-cl]').forEach(b=>b.onclick=()=>{const k=b.dataset.cl;if(k==='no')return hideSheet();
       skPush();const snap=JSON.stringify(c.steps);let ok=true;
       const absorb=(list,ax,g)=>{if(!g)return;const tot=list.reduce((t,o)=>t+(+o.s.len||0),0)||1;let rem=g;list.forEach((o,j)=>{const dv=j===list.length-1?rem:r1(g*(+o.s.len||0)/tot);rem=r1(rem-dv);o.s.len=r1((+o.s.len||0)+DIRV[o.s.dir][ax]*dv)})};
@@ -1452,7 +1467,7 @@ function renderSet(m){
     <div class="row">${f('switch_h','開關離地')}${f('ac_h','冷氣孔離地')}${f('panel_h','電箱離地')}</div></div>
     <div class="card"><h3>插座、開關預設量法</h3><div class="row"><div class="f"><label>離地量到</label><select data-setS="def_vref">${Object.entries(VREF).map(([k,v])=>`<option value="${k}" ${st.def_vref===k?'selected':''}>${v}</option>`).join('')}</select></div><div class="f"><label>離左量到</label><select data-setS="def_href">${Object.entries(HREF).map(([k,v])=>`<option value="${k}" ${st.def_href===k?'selected':''}>${v}</option>`).join('')}</select></div></div></div>
     <div class="card"><h3>舊版畫面</h3><p class="muted">之前一間一間填的表單還在這裡。</p><div class="row"><button class="b s" id="goRooms">房間表單</button><button class="b s" id="goPlan">舊平面示意</button></div><div class="row">${f('wall','舊版拼合用牆厚 cm')}</div></div>
-    <p class="muted">昇暉丈量 v4.2（12/20）　資料只存在這支手機，不會上傳。</p>`;
+    <p class="muted">昇暉丈量 v4.3（12/20）　資料只存在這支手機，不會上傳。</p>`;
   m.querySelectorAll('[data-setS]').forEach(i=>i.oninput=()=>{S.settings[i.dataset.setS]=i.value;save()});
   m.querySelectorAll('[data-set]').forEach(i=>i.oninput=()=>{S.settings[i.dataset.set]=+i.value;save()});
   $('#goRooms').onclick=()=>setTab('rooms');$('#goPlan').onclick=()=>setTab('plan');
