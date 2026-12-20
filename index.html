@@ -622,7 +622,9 @@ function skSVG(W,H,v,o){
     const off=k=>{const p=k<n?G[k].a:G[n-1].b;let a1=k-1,a2=k;if(a1<0)a1=cl?n-1:-1;if(a2>=n)a2=cl?0:-1;if(a1<0)a1=a2;if(a2<0)a2=a1;const n1=N[a1],n2=N[a2],u1=G[a1].u,u2=G[a2].u,den=u1[0]*u2[1]-u1[1]*u2[0],P2=[p[0]+n2[0]*WT,p[1]+n2[1]*WT];
       if(a1===a2||Math.abs(den)<.05)return P2;const P1=[p[0]+n1[0]*WT,p[1]+n1[1]*WT],t=((P2[0]-P1[0])*u2[1]-(P2[1]-P1[1])*u2[0])/den,q=[P1[0]+u1[0]*t,P1[1]+u1[1]*t];return Math.hypot(q[0]-p[0],q[1]-p[1])>WT*4?P2:q};
     G.forEach((g,k)=>{if(g.s.kind!=='wall'||!g.L)return;if(+g.s.rise>0){out.push(`<polyline points="${poly(arcOf(g))}" fill="none" stroke="${WC}" stroke-width="${f1(Math.max(2,wt))}"/>`);return}
-      const q=[g.a,g.b,off(k+1),off(k)].map(SP);out.push(`<polygon points="${q.map(p=>p.map(f1).join(',')).join(' ')}" fill="${WC}" stroke="${WS}" stroke-width="1"/>`)})});
+      const q=[g.a,g.b,off(k+1),off(k)].map(SP),isW=j=>{const x=G[j];return !!x&&x.s.kind==='wall'&&x.L>0&&!(+x.s.rise>0)},pk=k>0?k-1:(cl?n-1:-1),nk=k<n-1?k+1:(cl?0:-1);
+      out.push(`<polygon points="${q.map(p=>p.map(f1).join(',')).join(' ')}" fill="${WC}" stroke="${WC}" stroke-width=".6" stroke-linejoin="miter"/>`,L2(q[3],q[2],WS,1.1,'stroke-linecap="square"'));
+      if(!(pk>=0&&isW(pk)))out.push(L2(q[0],q[3],WS,1.1));if(!(nk>=0&&isW(nk)))out.push(L2(q[1],q[2],WS,1.1))})});
   s.chains.forEach(c=>{if(c.closed)out.push(`<polygon points="${poly(fullPts(c))}" fill="#fff"/>`)});
   SG.forEach(g=>{const st=g.s,K=st.kind,a=SP(g.a),b=SP(g.b),sel=!o.exp&&sk.pick&&sk.pick.c===g.c.id&&sk.pick.i===g.i,nW=segN(g),n=RVv(nW),A2=SP([g.a[0]+nW[0]*WT,g.a[1]+nW[1]*WT]),B2=SP([g.b[0]+nW[0]*WT,g.b[1]+nW[1]*WT]);
     if(K==='wall'){if(!(+st.rise>0))out.push(L2(a,b,WS,1))}
@@ -640,6 +642,15 @@ function skSVG(W,H,v,o){
     if(!(+st.rise>0)&&sl>14){const d1=[a[0]+n[0]*D,a[1]+n[1]*D],d2=[b[0]+n[0]*D,b[1]+n[1]*D],tv=[(us[0]+n[0])*2.2,(us[1]+n[1])*2.2],e0=sg>0?wt+3:3,dc='#6B7280';
       out.push(L2(d1,d2,dc,.75),L2([d1[0]-tv[0],d1[1]-tv[1]],[d1[0]+tv[0],d1[1]+tv[1]],dc,1.1),L2([d2[0]-tv[0],d2[1]-tv[1]],[d2[0]+tv[0],d2[1]+tv[1]],dc,1.1),L2([a[0]+n[0]*sg*e0,a[1]+n[1]*sg*e0],[d1[0]+n[0]*sg*3,d1[1]+n[1]*sg*3],dc,.6),L2([b[0]+n[0]*sg*e0,b[1]+n[1]*sg*e0],[d2[0]+n[0]*sg*3,d2[1]+n[1]*sg*3],dc,.6))}
     out.push(T(m[0],m[1],t,isM?'#111827':e?'#92400E':K==='window'?'#2563EB':K==='gap'?'#DC2626':'#374151',fs,isM?'700':'500'));lbl.push(tbx(m[0],m[1],t,fs))});
+  if(!base)s.chains.forEach(c=>{if(!c.closed)return;const G=SG.filter(g=>g.c===c),n=G.length;if(n<3)return;const sd=j=>{const x=G[j].s;return DIRV[x.dir]&&!(+x.rise>0)&&!x.link?x.dir:null};
+    let s0=0;while(s0<n&&sd(s0)&&sd(s0)===sd((s0-1+n)%n))s0++;if(s0>=n)return;
+    for(let k=0;k<n;){const j0=(s0+k)%n,d0=sd(j0);let m=1;while(k+m<n&&d0&&sd((s0+k+m)%n)===d0)m++;
+      if(d0&&m>=2){const A=G[j0].a,B=G[(s0+k+m-1)%n].b,Lt=Math.hypot(B[0]-A[0],B[1]-A[1]),nW=segN(G[j0]),mid=[(A[0]+B[0])/2,(A[1]+B[1])/2],pr=[mid[0]+nW[0]*(WT+25/v.s),mid[1]+nW[1]*(WT+25/v.s)];
+        if(!s.chains.some(x=>x!==c&&x.closed&&pip(pr,fullPts(x)))){const a=SP(A),b=SP(B),nn=RVv(nW),sl=Math.hypot(b[0]-a[0],b[1]-a[1]),t=fmt(r1(Lt)),fs=11*zf,D=wt+38*zf;
+          if(sl>14&&(o.exp||sl>tw(t,fs)+6)){const us=[(b[0]-a[0])/sl,(b[1]-a[1])/sl],d1=[a[0]+nn[0]*D,a[1]+nn[1]*D],d2=[b[0]+nn[0]*D,b[1]+nn[1]*D],tv=[(us[0]+nn[0])*2.2,(us[1]+nn[1])*2.2],dc='#6B7280';
+            out.push(L2(d1,d2,dc,.75),L2([d1[0]-tv[0],d1[1]-tv[1]],[d1[0]+tv[0],d1[1]+tv[1]],dc,1.1),L2([d2[0]-tv[0],d2[1]-tv[1]],[d2[0]+tv[0],d2[1]+tv[1]],dc,1.1),L2([a[0]+nn[0]*(wt+3),a[1]+nn[1]*(wt+3)],[d1[0]+nn[0]*3,d1[1]+nn[1]*3],dc,.6),L2([b[0]+nn[0]*(wt+3),b[1]+nn[1]*(wt+3)],[d2[0]+nn[0]*3,d2[1]+nn[1]*3],dc,.6));
+            const m2=[(d1[0]+d2[0])/2+nn[0]*8*zf,(d1[1]+d2[1])/2+nn[1]*8*zf];out.push(T(m2[0],m2[1],t,'#111827',fs,'600'));lbl.push(tbx(m2[0],m2[1],t,fs))}}}
+      k+=m}});
   const bq=bm=>{const p1=bP(bm,1),p2=bP(bm,2);if(!p1||!p2)return null;const L=Math.hypot(p2[0]-p1[0],p2[1]-p1[1])||1,n=[-(p2[1]-p1[1])/L,(p2[0]-p1[0])/L],w=(+bm.w||30)/2;return {p1,p2,L,w,q:[[p1[0]+n[0]*w,p1[1]+n[1]*w],[p2[0]+n[0]*w,p2[1]+n[1]*w],[p2[0]-n[0]*w,p2[1]-n[1]*w],[p1[0]-n[0]*w,p1[1]-n[1]*w]]}};
   s.beams.forEach(bm=>{const B=bq(bm);if(B){const o2=bx(B.q.map(SP));o2.id=bm.id;obs.push(o2)}});s.cols.forEach(k=>obs.push(bx(colPoly(k).map(SP))));
   s.chains.forEach(c=>{if(!c.closed)return;const d=gapD(c);if(d>=0.5&&!base){const p=cPts(c),a=SP(p[p.length-1]),b=SP(p[0]);out.push(`<line x1="${f1(a[0])}" y1="${f1(a[1])}" x2="${f1(b[0])}" y2="${f1(b[1])}" stroke="#DC2626" stroke-width="2" stroke-dasharray="4 3"/>`+T((a[0]+b[0])/2,(a[1]+b[1])/2-12,'差'+r1(d),'#DC2626',12,'700'))}
@@ -655,7 +666,9 @@ function skSVG(W,H,v,o){
     const q=best,ep=[q.cx-nn[0]*q.sg*ext,q.cy-nn[1]*q.sg*ext];lbl.push(q.box);
     out.push(L2(q.pc,ep,'#6B7280',.75)+`<rect x="${f1(q.box[0])}" y="${f1(q.box[1])}" width="${f1(TW)}" height="${f1(TH)}" rx="4" fill="#fff" stroke="#E5E7EB" stroke-width="1"/>`+`<text x="${f1(q.cx)}" y="${f1(q.cy+.5)}" font-family="${FF}" font-size="${f1(fs)}" font-weight="500" fill="#374151" text-anchor="middle" dominant-baseline="middle">${esc(t)}</text>`)});
   s.cols.forEach(k=>{const q=colPoly(k).map(SP),sel=!o.exp&&sk.pick&&sk.pick.col===k.id,sc=base?'#94a3b8':sel?'#f59e0b':'#111827';out.push(`<polygon points="${q.map(p=>p.map(f1).join(',')).join(' ')}" fill="${base?'#f1f5f9':'#E5E7EB'}" stroke="${sc}" stroke-width="${sel?3:1.2}"/><line x1="${f1(q[0][0])}" y1="${f1(q[0][1])}" x2="${f1(q[2][0])}" y2="${f1(q[2][1])}" stroke="#6B7280" stroke-width=".75"/><line x1="${f1(q[1][0])}" y1="${f1(q[1][1])}" x2="${f1(q[3][0])}" y2="${f1(q[3][1])}" stroke="#6B7280" stroke-width=".75"/>`);
-    if(!base){const c0=SP([k.x,k.y]),hh=(+k.d||40)/2*v.s;if(o.exp||hh>8)out.push(T(c0[0],c0[1]+hh+9*zf,`柱${k.w||'?'}×${k.d||'?'}`,'#374151',10*zf,'500'))}});
+    if(!base){const c0=SP([k.x,k.y]),hh=(+k.d||40)/2*v.s,hw=(+k.w||40)/2*v.s,t=`柱${k.w||'?'}×${k.d||'?'}`,fs=10*zf,tw2=tw(t,fs)/2+4,rooms=s.chains.filter(c=>c.closed).map(c=>fullPts(c).map(SP));
+      if(o.exp||hh>8){const cands=[[0,hh+9*zf],[hw+tw2,0],[0,-hh-9*zf],[-hw-tw2,0],[hw+tw2,hh+9*zf],[hw+tw2,-hh-9*zf]].map(([dx,dy])=>[c0[0]+dx,c0[1]+dy]);
+        const pick=cands.find(([x,y])=>{const B=tbx(x,y,t,fs);return rooms.some(r=>pip([B[0],B[1]],r)&&pip([B[2],B[3]],r)&&pip([B[0],B[3]],r)&&pip([B[2],B[1]],r))&&!lbl.some(O=>ov(B,O))})||cands[0];out.push(T(pick[0],pick[1],t,'#374151',fs,'500'));lbl.push(tbx(pick[0],pick[1],t,fs))}}});
   if(!o.exp&&sk.mark){const mc=cById(sk.mark.c);if(mc){const q=cPts(mc);(sk.mark.nums||[]).forEach(j=>{if(!q[j+1])return;const a=SP(q[j]),b=SP(q[j+1]),hi=(sk.mark.hi||[]).includes(j),m=[(a[0]+b[0])/2,(a[1]+b[1])/2];
       if(hi)out.push(L2(a,b,'#16a34a',7,'stroke-linecap="round" opacity=".75"'));out.push(`<circle cx="${f1(m[0])}" cy="${f1(m[1])}" r="11" fill="${hi?'#16a34a':'#fff'}" stroke="${hi?'#fff':'#111827'}" stroke-width="1.5"/><text x="${f1(m[0])}" y="${f1(m[1]+.5)}" font-size="12" font-weight="700" fill="${hi?'#fff':'#111827'}" text-anchor="middle" dominant-baseline="middle">${j+1}</text>`)})}}
   if(!o.exp&&sk.aoMark){const a=SP(sk.aoMark);out.push(`<circle cx="${f1(a[0])}" cy="${f1(a[1])}" r="9" fill="#16a34a" opacity=".85"/>`)}
@@ -850,7 +863,7 @@ function animV(nv){const o={...sk.v},t0=performance.now();cancelAnimationFrame(s
 function fitView(extra){const el=$('#skCv');if(!el)return;const pb=($('#skP')&&$('#skP').offsetHeight)||0,W=el.clientWidth,H=el.clientHeight-pb;if(!W||H<50)return;
   const r=vr(),pts=skPts().concat(extra||[]).map(p=>ROT(p,r)),b=pts.length?bbox(pts):{x0:-200,y0:-200,x1:400,y1:400},mini=P3().chains.some(c=>c.steps.length),bw=Math.max(150,b.x1-b.x0),bh=Math.max(150,b.y1-b.y0),cx=(b.x0+b.x1)/2,cy=(b.y0+b.y1)/2,cap=W/450;
   if(!mini){const sc=Math.min((W-70)/bw,(H-90)/bh,cap);sk.v={s:sc,x:cx-W/2/sc,y:cy-(H/2+15)/sc,r};return}
-  const zb=$('#skZb'),top=zb&&zb.offsetHeight?zb.offsetTop+zb.offsetHeight+8:280,Wu=W-142,sA=Math.min((Wu-64)/bw,(H-90)/bh,cap),sB=Math.min((W-70)/bw,(H-top-50)/bh,cap);
+  const zb=$('#skZb'),top=zb&&zb.offsetHeight?zb.offsetTop+zb.offsetHeight+8:280,Wu=W-142,sA=Math.min((Wu-110)/bw,(H-120)/bh,cap),sB=Math.min((W-110)/bw,(H-top-80)/bh,cap);
   if(sA>=sB)sk.v={s:sA,x:cx-(10+Wu/2)/sA,y:cy-(H/2+15)/sA,r};else sk.v={s:sB,x:cx-W/2/sB,y:cy-(top+(H-top)/2)/sB,r}}
 /* 下方視窗打開時，確認要看的牆在視窗上方看得到；看不到就把整張圖縮進上方空間 */
 function fitAboveSheet(need){const el=$('#skCv'),d=$('#sheet');if(!el||!d||d.style.display==='none'||!sk.v)return;const er=el.getBoundingClientRect(),avail=d.getBoundingClientRect().top-er.top-8,W=el.clientWidth;if(avail<110)return;
@@ -1467,7 +1480,7 @@ function renderSet(m){
     <div class="row">${f('switch_h','開關離地')}${f('ac_h','冷氣孔離地')}${f('panel_h','電箱離地')}</div></div>
     <div class="card"><h3>插座、開關預設量法</h3><div class="row"><div class="f"><label>離地量到</label><select data-setS="def_vref">${Object.entries(VREF).map(([k,v])=>`<option value="${k}" ${st.def_vref===k?'selected':''}>${v}</option>`).join('')}</select></div><div class="f"><label>離左量到</label><select data-setS="def_href">${Object.entries(HREF).map(([k,v])=>`<option value="${k}" ${st.def_href===k?'selected':''}>${v}</option>`).join('')}</select></div></div></div>
     <div class="card"><h3>舊版畫面</h3><p class="muted">之前一間一間填的表單還在這裡。</p><div class="row"><button class="b s" id="goRooms">房間表單</button><button class="b s" id="goPlan">舊平面示意</button></div><div class="row">${f('wall','舊版拼合用牆厚 cm')}</div></div>
-    <p class="muted">昇暉丈量 v4.3（12/20）　資料只存在這支手機，不會上傳。</p>`;
+    <p class="muted">昇暉丈量 v4.4（12/20）　資料只存在這支手機，不會上傳。</p>`;
   m.querySelectorAll('[data-setS]').forEach(i=>i.oninput=()=>{S.settings[i.dataset.setS]=i.value;save()});
   m.querySelectorAll('[data-set]').forEach(i=>i.oninput=()=>{S.settings[i.dataset.set]=+i.value;save()});
   $('#goRooms').onclick=()=>setTab('rooms');$('#goPlan').onclick=()=>setTab('plan');
