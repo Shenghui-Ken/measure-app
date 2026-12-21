@@ -551,7 +551,7 @@ function rawPts(c,d){const st=cStart(c,d||0),pts=[st];c.steps.forEach(s=>{if(s.d
 const cPts=c=>rawPts(c,0);
 function cStart(c,d){const a=c.anchor;
   if(a&&d<15){const ac=cById(a.c);if(ac){const pts=rawPts(ac,d+1);
-    if(a.door){const i=ac.steps.findIndex(x=>x.id===a.door);if(i>=0){const A=pts[i],B=pts[i+1],L=Math.hypot(B[0]-A[0],B[1]-A[1])||1,u=[(B[0]-A[0])/L,(B[1]-A[1])/L],o=orient(pts),t=+ac.steps[i].t||12;return [B[0]+u[1]*o*t,B[1]-u[0]*o*t]}}
+    if(a.door){const i=ac.steps.findIndex(x=>x.id===a.door);if(i>=0){const A=pts[i],B=pts[i+1],L=Math.hypot(B[0]-A[0],B[1]-A[1])||1,u=[(B[0]-A[0])/L,(B[1]-A[1])/L],o=orient(pts),t=+ac.steps[i].t||12,E=a.end==='A'?A:B;return [E[0]+u[1]*o*t,E[1]-u[0]*o*t]}}
     else if(a.t!=null){const A=pts[a.i],B=pts[a.i+1];if(A&&B){const L=Math.hypot(B[0]-A[0],B[1]-A[1])||1;return [A[0]+(B[0]-A[0])/L*a.t,A[1]+(B[1]-A[1])/L*a.t]}}
     else if(a.v!=null&&pts[a.v])return pts[a.v].slice()}}
   return c.start?c.start.slice():[0,0]}
@@ -582,6 +582,7 @@ function shiftRefs(c,i,delta){const s=P3();
   s.beams.forEach(b=>[b.r1,b.r2].forEach(r=>{if(r.c===c.id&&r.i>=i+(delta<0?1:0))r.i+=delta}));
   s.chains.forEach(x=>{const a=x.anchor;if(!a||a.c!==c.id||a.door)return;if(a.v!=null&&a.v>i)a.v+=delta;if(a.t!=null){if(delta<0&&a.i===i){x.start=cStart(x,0);delete x.anchor}else if(a.i>=i+(delta<0?1:0))a.i+=delta}})}
 function freezeAnchored(pred){P3().chains.forEach(x=>{if(x.anchor&&pred(x.anchor)){x.start=cStart(x,0).map(r1);delete x.anchor}})}
+function fixDoorSides(){P3().chains.forEach(c=>{if(!c.steps.some(x=>x.kind==='door'&&x.side&&!x.link))return;const o=orient(cPts(c));c.steps.forEach(x=>{if(x.kind!=='door'||x.link||!x.side)return;const want=x.side*o>0?2:0;if(((x.sw||0)&2)!==want){x.sw=((x.sw||0)&1)|want;syncLinks(x)}})})}
 function doorCopy(s){const o={id:uid(),kind:'door',dir:s.dir,len:s.len,h:s.h,t:s.t,sw:s.sw||0,dt:s.dt,est:{...(s.est||{})},link:s.id};
   if(DIRV[s.dir])o.dir=REV[s.dir];else if(s.dir==='A')o.ang=((+s.ang||0)+180)%360;else{o.dx=-(+s.dx||0);o.dy=-(+s.dy||0)}return o}
 
@@ -625,7 +626,7 @@ function skSVG(W,H,v,o){
       const q=[g.a,g.b,off(k+1),off(k)].map(SP),isW=j=>{const x=G[j];return !!x&&x.s.kind==='wall'&&x.L>0&&!(+x.s.rise>0)},pk=k>0?k-1:(cl?n-1:-1),nk=k<n-1?k+1:(cl?0:-1);
       out.push(`<polygon points="${q.map(p=>p.map(f1).join(',')).join(' ')}" fill="${WC}" stroke="${WC}" stroke-width=".6" stroke-linejoin="miter"/>`,L2(q[3],q[2],WS,1.1,'stroke-linecap="square"'));
       if(!(pk>=0&&isW(pk)))out.push(L2(q[0],q[3],WS,1.1));if(!(nk>=0&&isW(nk)))out.push(L2(q[1],q[2],WS,1.1))})});
-  s.chains.forEach(c=>{if(c.closed)out.push(`<polygon points="${poly(fullPts(c))}" fill="#fff"/>`)});
+  s.chains.forEach(c=>{if(c.closed)out.push(`<polygon points="${poly(fullPts(c))}" fill="${!o.exp&&sk.dragRoom===c.id?'#fef3c7':'#fff'}"/>`)});
   SG.forEach(g=>{const st=g.s,K=st.kind,a=SP(g.a),b=SP(g.b),sel=!o.exp&&sk.pick&&sk.pick.c===g.c.id&&sk.pick.i===g.i,nW=segN(g),n=RVv(nW),A2=SP([g.a[0]+nW[0]*WT,g.a[1]+nW[1]*WT]),B2=SP([g.b[0]+nW[0]*WT,g.b[1]+nW[1]*WT]);
     if(K==='wall'){if(!(+st.rise>0))out.push(L2(a,b,WS,1))}
     else if(K==='window'){const Am=SP([g.a[0]+nW[0]*WT/2,g.a[1]+nW[1]*WT/2]),Bm=SP([g.b[0]+nW[0]*WT/2,g.b[1]+nW[1]*WT/2]),wc=base?'#94a3b8':'#2563EB';out.push(L2(a,b,wc,.9),L2(Am,Bm,wc,.9),L2(A2,B2,wc,.9),L2(a,A2,WS,1),L2(b,B2,WS,1))}
@@ -747,6 +748,19 @@ function colSnap(k){const tol=Math.max(15,14/sk.v.s),w=(+k.w||40)/2,d=(+k.d||40)
   const L=g([k.x,k.y],[-1,0],w),Rr=g([k.x,k.y],[1,0],w),U=g([k.x,k.y],[0,-1],d),D=g([k.x,k.y],[0,1],d);
   if(L!=null&&Math.abs(L)<tol&&(Rr==null||Math.abs(L)<=Math.abs(Rr))){k.x=r1(k.x-L);hit=true}else if(Rr!=null&&Math.abs(Rr)<tol){k.x=r1(k.x+Rr);hit=true}
   if(U!=null&&Math.abs(U)<tol&&(D==null||Math.abs(U)<=Math.abs(D))){k.y=r1(k.y-U);hit=true}else if(D!=null&&Math.abs(D)<tol){k.y=r1(k.y+D);hit=true}return hit}
+function linkDoorTo(dg,tc){const D=dg.s;if(P3().chains.some(x=>x.steps.some(y=>y.link===D.id)))return false;const t=+D.t||12,G=segs().filter(g=>g.c===tc&&g.s.kind==='wall'&&DIRV[g.s.dir]&&!(+g.s.rise>0)&&g.L>1);
+  for(const w of G){const nw=segN(w),nd=segN(dg);if(Math.abs(w.u[0]*dg.u[0]+w.u[1]*dg.u[1])<0.995||nw[0]*nd[0]+nw[1]*nd[1]>-0.99)continue;const d=(dg.a[0]-w.a[0])*nw[0]+(dg.a[1]-w.a[1])*nw[1];if(Math.abs(d-t)>3)continue;
+    const ta=(dg.a[0]-w.a[0])*w.u[0]+(dg.a[1]-w.a[1])*w.u[1],tb=(dg.b[0]-w.a[0])*w.u[0]+(dg.b[1]-w.a[1])*w.u[1],s0=Math.min(ta,tb);if(s0<-0.5||s0+dg.L>w.L+0.5)continue;
+    const j=splitStep(tc,w.i,Math.max(0,s0),Math.min(dg.L,w.L),'door'),op=tc.steps[j];Object.assign(op,{link:D.id,h:D.h,t:D.t,sw:D.sw||0,dt:D.dt,est:{...(D.est||{})}});return true}return false}
+function roomSnap(c){const WT=12,G=segs(),ok=g=>g.L>1&&!(+g.s.rise>0)&&g.s.kind!=='gap',mine=G.filter(g=>g.c===c&&ok(g)),oth=G.filter(g=>g.c!==c&&g.c.closed&&ok(g)),tol=Math.max(40,30/sk.v.s);let best=null;
+  mine.forEach(g=>{const n1=segN(g);oth.forEach(h=>{const n2=segN(h);if(Math.abs(g.u[0]*h.u[0]+g.u[1]*h.u[1])<0.995||n1[0]*n2[0]+n1[1]*n2[1]>-0.99)return;
+    const d=(h.a[0]-g.a[0])*n1[0]+(h.a[1]-g.a[1])*n1[1],tg=h.s.kind==='door'?(+h.s.t||WT):WT,ta=(h.a[0]-g.a[0])*g.u[0]+(h.a[1]-g.a[1])*g.u[1],tb=(h.b[0]-g.a[0])*g.u[0]+(h.b[1]-g.a[1])*g.u[1],ov=Math.min(g.L,Math.max(ta,tb))-Math.max(0,Math.min(ta,tb)),err=Math.abs(d-tg);
+    if(ov>1&&err<tol&&(!best||err<best.err))best={g,h,n1,n2,dv:d-tg,err}})});
+  if(!best)return 0;const {g,h,n1,n2,dv}=best,line=x=>Math.abs(x.u[0]*h.u[0]+x.u[1]*h.u[1])>0.995&&Math.abs((x.a[0]-h.a[0])*n2[0]+(x.a[1]-h.a[1])*n2[1])<1,
+    pj=p=>(p[0]-g.a[0])*g.u[0]+(p[1]-g.a[1])*g.u[1],oe=oth.filter(x=>x.c===h.c&&line(x)).flatMap(x=>[pj(x.a),pj(x.b)]),me=mine.filter(x=>Math.abs(x.u[0]*g.u[0]+x.u[1]*g.u[1])>0.995&&Math.abs((x.a[0]-g.a[0])*n1[0]+(x.a[1]-g.a[1])*n1[1])<1).flatMap(x=>[pj(x.a),pj(x.b)]);
+  let sh=0,bs=31;me.forEach(m=>oe.forEach(o2=>{const d=o2-m;if(Math.abs(d)<bs){bs=Math.abs(d);sh=d}}));
+  const st=c.start;c.start=[r1(st[0]+n1[0]*dv+g.u[0]*sh),r1(st[1]+n1[1]*dv+g.u[1]*sh)];
+  let nd=0;for(let k=0;k<20;k++){const S2=segs(),cand=S2.filter(x=>x.s.kind==='door'&&!x.s.link&&(x.c===c||x.c===h.c)),hit=cand.find(x=>linkDoorTo(x,x.c===c?h.c:c));if(!hit)break;nd++}return 1+nd}
 function arrangeStamp(sh,m){const D=24/sk.v.s;for(let n=0;n<10;n++){const o=sh.stamps.find(x=>x!==m&&Math.hypot(x.x-m.x,x.y-m.y)<D*.92);if(!o)break;const dx=m.x-o.x,dy=m.y-o.y;if(Math.abs(dx)>=Math.abs(dy)){m.x=r1(o.x+(dx>=0?1:-1)*D);m.y=o.y}else{m.y=r1(o.y+(dy>=0?1:-1)*D);m.x=o.x}}}
 /* 在牆上切出門窗：長度總和不變，其他東西不動 */
 function splitStep(c,i,st0,w,kind){const s=c.steps[i],L=+s.len,P=P3().last,pieces=[],E=!!(s.est&&s.est.len);
@@ -870,7 +884,7 @@ function fitAboveSheet(need){const el=$('#skCv'),d=$('#sheet');if(!el||!d||d.sty
   const r=vr(),scr=p=>{const q=ROT(p,r);return [(q[0]-sk.v.x)*sk.v.s,(q[1]-sk.v.y)*sk.v.s]};if((need||[]).length&&need.every(p=>{const a=scr(p);return a[0]>14&&a[0]<W-14&&a[1]>14&&a[1]<avail-14}))return;
   if(!sk.vPrev)sk.vPrev={...sk.v};const pts=skPts().map(p=>ROT(p,r)),b=bbox(pts),bw=Math.max(100,b.x1-b.x0),bh=Math.max(100,b.y1-b.y0),Wu=W-150,sc=Math.min((Wu-50)/bw,(avail-50)/bh);sk.v={s:sc,x:(b.x0+b.x1)/2-(Wu/2+8)/sc,y:(b.y0+b.y1)/2-avail/2/sc,r};skDraw()}
 const segMid=(c,j)=>{const q=cPts(c);return q[j+1]?[(q[j][0]+q[j+1][0])/2,(q[j][1]+q[j+1][1])/2]:q[j]};
-function skDraw(){const svg=$('#skSvg'),el=$('#skCv');if(!svg||!el||!sk.v)return;svg.innerHTML=skSVG(el.clientWidth,el.clientHeight,sk.v,{sheet:sk.sheet});drawMini();
+function skDraw(){const svg=$('#skSvg'),el=$('#skCv');if(!svg||!el||!sk.v)return;fixDoorSides();svg.innerHTML=skSVG(el.clientWidth,el.clientHeight,sk.v,{sheet:sk.sheet});drawMini();
   const hh=$('#skHint');if(!hh)return;const s=P3(),pc=s.pen&&cById(s.pen);let h;
   if(sk.sheet>=0)h='觸控筆畫線；手指拖曳移動、兩指縮放。選「印章」點一下就蓋，會自動計數。';
   else if(sk.awaitStart&&sk.awaitStart!=='link')h=sk.awaitStart==='rect'?'點要當角落的位置：牆角、門（從門另一側開始）、或空白處。':'點新起點：牆角、牆上、門（會穿過門到另一側）、或空白處。';
@@ -881,19 +895,21 @@ function skDraw(){const svg=$('#skSvg'),el=$('#skCv');if(!svg||!el||!sk.v)return
   else if(sk.ins)h='插入模式：新的牆會接在黃色那段後面。';
   else if(!s.chains.length)h='先按方向（↑↓←→），再打長度，再按下一個方向，上一段就自動畫好。';
   else if(pc){const g=gapOf(pc);h=pc.steps.length>=2?`離起點還差：${dA(g[0]>0?'R':'L')} ${Math.abs(g[0])}、${dA(g[1]>0?'D':'U')} ${Math.abs(g[1])}。量到門窗先選「門」「窗」。`:'紅點是目前位置。量到門窗，先選「門」「窗」再畫。'}
-  else h='點任何一段可改數字；點空間中間可命名、填高度。按「新起點」畫下一間。';
+  else h='點任何一段可改數字；點空間中間可命名、填高度；長按房間可拖去貼齊別間。按「新起點」畫下一間。';
   if(hh.textContent!==h){hh.textContent=h;hh.style.opacity=1;clearTimeout(sk.hintT);sk.hintT=setTimeout(()=>{const x=$('#skHint');if(x)x.style.opacity=0},5000)}}
 
 /* --- 觸控：手指平移／縮放；觸控筆在自由圖上畫線 --- */
 function skBindCanvas(){
   const el=$('#skCv');const ptrs=new Map();let pan=null,pinch=null,moved=false,stroke=null;
   const W=e=>{const r=el.getBoundingClientRect();return SW(e.clientX-r.left,e.clientY-r.top)};
-  let drag=null;
+  let drag=null,lp=null;
   el.onpointerdown=e=>{if(e.target.closest('button')||e.target.closest('#skP')||e.target.closest('#skMini'))return;try{el.setPointerCapture(e.pointerId)}catch(_){}moved=false;
     if(!ptrs.size&&!drag){const w=W(e);let hit=null;
       if(sk.sheet>=0&&(sk.stool==='stamp'||sk.stool==='move')){const m=curSheet().stamps.find(x=>Math.hypot(x.x-w[0],x.y-w[1])*sk.v.s<16);if(m)hit={t:'stamp',o:m}}
       else if(sk.sheet<0&&sk.tool==='col'){const k=colAt(w);if(k)hit={t:'col',o:k}}
-      if(hit){drag={...hit,id:e.pointerId,w0:w,ox:hit.o.x,oy:hit.o.y,mv:false};return}}
+      if(hit){drag={...hit,id:e.pointerId,w0:w,ox:hit.o.x,oy:hit.o.y,mv:false};return}
+      if(sk.sheet<0&&sk.tool==='draw'&&!sk.awaitStart&&!nearSeg(w,12/sk.v.s)){const rc=P3().chains.slice().reverse().find(c=>c.closed&&pip(w,fullPts(c)));if(rc){const pid=e.pointerId;lp={id:pid,x:e.clientX,y:e.clientY,tm:setTimeout(()=>{lp=null;ptrs.delete(pid);pan=null;moved=true;skPush();if(rc.anchor){rc.start=cStart(rc,0).map(r1);delete rc.anchor}
+        drag={t:'room',o:rc,id:pid,w0:w,st0:rc.start.slice(),mv:true};sk.dragRoom=rc.id;try{navigator.vibrate&&navigator.vibrate(30)}catch(_){}toast('拖到要貼的房間旁邊放開');skDraw()},450)}}}}
     if(sk.sheet>=0&&sk.stool==='pen'&&!ptrs.size&&(e.pointerType==='pen'||e.pointerType==='mouse'||sk.finger)){
       const pe=document.createElementNS('http://www.w3.org/2000/svg','path');pe.setAttribute('stroke',sk.penc);pe.setAttribute('stroke-width','3');pe.setAttribute('fill','none');pe.setAttribute('stroke-linecap','round');pe.setAttribute('stroke-linejoin','round');$('#skSvg').appendChild(pe);
       stroke={id:e.pointerId,pts:[W(e).map(r1)],el:pe};return}
@@ -901,18 +917,21 @@ function skBindCanvas(){
     if(ptrs.size===1)pan={x:e.clientX,y:e.clientY,vx:sk.v.x,vy:sk.v.y};
     if(ptrs.size===2){const [p,q]=[...ptrs.values()],r=el.getBoundingClientRect(),cx=(p[0]+q[0])/2-r.left,cy=(p[1]+q[1])/2-r.top;pinch={d:Math.hypot(p[0]-q[0],p[1]-q[1])||1,s:sk.v.s,a:Math.atan2(q[1]-p[1],q[0]-p[0]),r:vr(),w:SW(cx,cy),rot:false};pan=null;moved=true}};
   el.onpointermove=e=>{
-    if(drag&&e.pointerId===drag.id){const w=W(e),dx=w[0]-drag.w0[0],dy=w[1]-drag.w0[1];if(!drag.mv&&Math.hypot(dx,dy)*sk.v.s>6){drag.mv=true;skPush()}if(drag.mv){drag.o.x=r1(drag.ox+dx);drag.o.y=r1(drag.oy+dy);skDraw()}return}
+    if(lp&&e.pointerId===lp.id&&Math.hypot(e.clientX-lp.x,e.clientY-lp.y)>8){clearTimeout(lp.tm);lp=null}
+    if(drag&&e.pointerId===drag.id){const w=W(e),dx=w[0]-drag.w0[0],dy=w[1]-drag.w0[1];if(!drag.mv&&Math.hypot(dx,dy)*sk.v.s>6){drag.mv=true;skPush()}if(drag.mv){if(drag.t==='room')drag.o.start=[r1(drag.st0[0]+dx),r1(drag.st0[1]+dy)];else{drag.o.x=r1(drag.ox+dx);drag.o.y=r1(drag.oy+dy)}skDraw()}return}
     if(stroke&&e.pointerId===stroke.id){const w=W(e),l=stroke.pts[stroke.pts.length-1];if(Math.hypot(w[0]-l[0],w[1]-l[1])*sk.v.s>2){stroke.pts.push(w.map(r1));stroke.el.setAttribute('d',stroke.pts.map((p,i)=>{const q=SP(p);return (i?'L':'M')+q[0].toFixed(1)+','+q[1].toFixed(1)}).join(''))}return}
     if(!ptrs.has(e.pointerId))return;ptrs.set(e.pointerId,[e.clientX,e.clientY]);const r=el.getBoundingClientRect();
     if(pinch&&ptrs.size===2){const [p,q]=[...ptrs.values()],d=Math.hypot(p[0]-q[0],p[1]-q[1]),cx=(p[0]+q[0])/2-r.left,cy=(p[1]+q[1])/2-r.top;let da=(Math.atan2(q[1]-p[1],q[0]-p[0])-pinch.a)*180/Math.PI;while(da>180)da-=360;while(da<-180)da+=360;
       if(!pinch.rot&&Math.abs(da)>22)pinch.rot=true;sk.v.s=Math.max(.05,Math.min(6,pinch.s*d/pinch.d));sk.v.r=pinch.rot?pinch.r+da:pinch.r;const w=ROT(pinch.w,sk.v.r);sk.v.x=w[0]-cx/sk.v.s;sk.v.y=w[1]-cy/sk.v.s;skDraw();return}
     if(pan){const dx=e.clientX-pan.x,dy=e.clientY-pan.y;if(Math.hypot(dx,dy)>8)moved=true;if(moved){sk.v.x=pan.vx-dx/sk.v.s;sk.v.y=pan.vy-dy/sk.v.s;skDraw()}}};
   el.onpointerup=e=>{
+    if(lp&&e.pointerId===lp.id){clearTimeout(lp.tm);lp=null}
+    if(drag&&e.pointerId===drag.id&&drag.t==='room'){const d=drag;drag=null;sk.dragRoom=null;const r=roomSnap(d.o);save();skRefresh();toastAct(r>1?`已貼齊並共用 ${r-1} 扇門`:r?'已貼齊隔壁房間':'已移動（附近沒有可以貼的牆）','復原',skUndo);return}
     if(drag&&e.pointerId===drag.id){const d=drag;drag=null;if(d.mv){if(d.t==='stamp')arrangeStamp(curSheet(),d.o);if(d.t==='col'&&colSnap(d.o))toast('已貼齊牆面');save();skRefresh()}else skTap(W(e));return}
     if(stroke&&e.pointerId===stroke.id){const st=stroke;stroke=null;if(st.pts.length>1){skPush();curSheet().strokes.push({c:sk.penc,p:st.pts});save()}skDraw();return}
     const was=ptrs.size;ptrs.delete(e.pointerId);if(ptrs.size<2){if(pinch&&pinch.rot){const rr=el.getBoundingClientRect();animRot(Math.round(vr()/90)*90,[e.clientX-rr.left,e.clientY-rr.top])}pinch=null}
     if(was===1&&!moved)skTap(W(e));if(!ptrs.size)pan=null};
-  el.onpointercancel=e=>{if(drag&&drag.id===e.pointerId){drag=null;skDraw()}ptrs.delete(e.pointerId);pan=null;if(pinch&&pinch.rot)animRot(Math.round(vr()/90)*90);pinch=null;if(stroke&&stroke.id===e.pointerId){stroke=null;skDraw()}};
+  el.onpointercancel=e=>{if(lp&&lp.id===e.pointerId){clearTimeout(lp.tm);lp=null}if(drag&&drag.id===e.pointerId){drag=null;sk.dragRoom=null;skDraw()}ptrs.delete(e.pointerId);pan=null;if(pinch&&pinch.rot)animRot(Math.round(vr()/90)*90);pinch=null;if(stroke&&stroke.id===e.pointerId){stroke=null;skDraw()}};
   el.onwheel=e=>{e.preventDefault();const r=el.getBoundingClientRect();skZoom(e.deltaY<0?1.15:1/1.15,e.clientX-r.left,e.clientY-r.top)};
 }
 function startAt(w,tol){const g=nearSeg(w,tol);
@@ -920,8 +939,10 @@ function startAt(w,tol){const g=nearSeg(w,tol);
   const vx=nearVertex(w,tol*1.2);if(vx)return {anchor:{c:vx.c.id,v:vx.i}};
   if(g)return {anchor:{c:g.c.id,i:g.i,t:Math.round(g.t)}};
   return {start:[Math.round(w[0]),Math.round(w[1])]}}
+function flipThru(c){const a=c&&c.anchor,f=c&&c.steps[0];if(!a||!a.door||!f||!f.link)return toast('這個房間不是從門開始畫的');skPush();if(a.end==='A')delete a.end;else a.end='A';
+  if(DIRV[f.dir])f.dir=REV[f.dir];else if(f.dir==='A')f.ang=((+f.ang||0)+180)%360;else{f.dx=-(+f.dx||0);f.dy=-(+f.dy||0)}save();skRefresh();toastAct('已換到門的另一頭（紅點）','再換回來',()=>flipThru(c))}
 function beginChain(st){const s=P3();skPush();const c={id:uid(),steps:[]};if(st.anchor)c.anchor=st.anchor;else c.start=st.start;s.chains.push(c);s.pen=c.id;sk.ins=null;
-  if(st.door){c.steps.push(doorCopy(st.door));toast('已穿過門：紅點在門的另一側，接著畫這個房間')}save();ensureVisible();skRefresh()}
+  if(st.door)c.steps.push(doorCopy(st.door));save();ensureVisible();skRefresh();if(st.door)toastAct('已穿過門，從紅點接著畫','換門的另一頭',()=>flipThru(c))}
 function skTap(w){
   const s=P3(),tol=22/sk.v.s;
   if(sk.sheet>=0){const sh=curSheet();
@@ -1007,6 +1028,7 @@ function moreSheet(){sheet(`<h3 style="margin:0 0 8px">更多</h3><div style="di
     <button class="b s" data-m="new">新起點（畫下一間：點牆角、牆或門）</button>
     <button class="b s" data-m="rect">快速矩形（只填 X、Y）</button>
     <button class="b s" data-m="custom">自訂：斜線／角度／弧形</button>
+    <button class="b s" data-m="flip">⇄ 從門的另一頭開始（剛穿過門時用）</button>
     <button class="b s" data-m="link">連到某個角（點到點吸附，可畫斜牆／梯形）</button>
     ${sk.ins?'<button class="b s" data-m="endins">結束插入模式</button>':''}
     <button class="b s sm" id="shOk">關閉</button></div>`,d=>{d.querySelector('#shOk').onclick=()=>hideSheet();
@@ -1040,6 +1062,7 @@ function skKey(k){const s=P3();
   if(k==='new'){if(!s.chains.length)return toast('直接按方向就從這裡開始');s.pen=null;sk.ins=null;sk.dir=null;sk.awaitStart='new';return skRefresh()}
   if(k==='rect')return rectKey();
   if(k==='custom')return customSheet();
+  if(k==='flip'){const c=s.pen&&cById(s.pen);hideSheet(true);return flipThru(c)}
   if(k==='link'){if(!(s.pen&&cById(s.pen))&&!sk.ins)return toast('先畫幾段牆，再連到某個角');sk.awaitStart='link';return skRefresh()}
 }
 
@@ -1070,7 +1093,7 @@ function segSheet(c,i,isNew){const s=c.steps[i];if(!s)return;s.est=s.est||{};sk.
   if(s.dir==='V')b+=`<div class="row">${nIn('dx','橫向（往右＋、往左－）',s.dx,s.est.dx)}${nIn('dy','直向（往下＋、往上－）',s.dy,s.est.dy)}</div>`;
   else if(s.dir==='T')b+=`<p style="margin:0 0 6px;font-size:14px">${K==='gap'?'這是刪掉後留下的缺口：':'自動連接兩端的牆：'}長 <b>${(()=>{const q=cPts(c);return fmt(Math.hypot(q[i+1][0]-q[i][0],q[i+1][1]-q[i][1]))})()}</b> cm<br><span class="muted">改旁邊的牆，這段會自動跟著連過去。</span></p>${K==='gap'?`<p style="margin:0 0 6px;font-size:14px;color:#b45309">刪錯了？可以用下面的方法補回來（或按右上 ↶ 復原）：</p><div style="display:flex;flex-direction:column;gap:6px;margin-bottom:6px">${s.prev&&DIRV[s.prev.dir]?`<button class="b g" id="shRest">改回刪掉前的${SKIND[s.prev.kind]||'牆'}（${dA(s.prev.dir)} ${fmt(s.prev.len)}）</button>`:''}<button class="b ${s.prev&&DIRV[s.prev.dir]?'s':'g'}" id="shJoin">接成牆（兩個端點直接連起來，可變斜牆）</button><button class="b s" id="shJoinO">接成開口（沒有牆、空著）</button></div>`:''}`;
   else b+=`<div class="row">${nIn('len',lenL+' cm',s.len,s.est.len)}${s.dir==='A'?nIn('ang','角度°（→0 ↑90）',s.ang,false):''}</div>${adjRow('len')}`;
-  if(K==='door')b+=`<div class="row">${nIn('h','門高',s.h,s.est.h)}${nIn('t','門厚＝牆厚',s.t,s.est.t)}</div>${s.link?'<p class="muted" style="margin:0 0 6px">開門方向請到原本那扇門改。</p>':`<label>開門方式（點圖選）</label><div style="display:flex;flex-wrap:wrap;gap:5px;margin-bottom:6px">${(()=>{const g=segs().find(x=>x.c===c&&x.i===i);return g?DOPTS.map(o=>doorIcon(g,o,(s.dt||'swing')===o.dt&&(o.dt==='slide'||(s.sw||0)===o.sw))).join(''):''})()}</div>`}<div class="chips">${s.link?'':'<button class="chip" id="shThru" style="background:#ffedd5;color:#9a3412">穿過這扇門，畫隔壁 →</button>'}${s.link?'':`<button class="chip" id="shMain" style="${P3().mainDoor===s.id?'background:#dc2626;color:#fff':''}">${P3().mainDoor===s.id?'✓ 大門':'🚪 設為大門'}</button>`}</div>`;
+  if(K==='door')b+=`<div class="row">${nIn('h','門高',s.h,s.est.h)}${nIn('t','門厚＝牆厚',s.t,s.est.t)}</div>${s.link?'<p class="muted" style="margin:0 0 6px">開門方向請到原本那扇門改。</p>'+(c.steps[0]===s&&c.anchor&&c.anchor.door?'<button class="b g sm" id="shFlip" style="margin-bottom:6px">⇄ 改從門的另一頭開始畫</button>':'')+'':`<label>開門方式（點圖選）</label><div style="display:flex;flex-wrap:wrap;gap:5px;margin-bottom:6px">${(()=>{const g=segs().find(x=>x.c===c&&x.i===i);return g?DOPTS.map(o=>doorIcon(g,o,(s.dt||'swing')===o.dt&&(o.dt==='slide'||(s.sw||0)===o.sw))).join(''):''})()}</div>`}<div class="chips">${s.link?'':'<button class="chip" id="shThru" style="background:#ffedd5;color:#9a3412">穿過這扇門，畫隔壁 →</button>'}${s.link?'':`<button class="chip" id="shMain" style="${P3().mainDoor===s.id?'background:#dc2626;color:#fff':''}">${P3().mainDoor===s.id?'✓ 大門':'🚪 設為大門'}</button>`}</div>`;
   if(K==='window')b+=`<div class="row">${nIn('sill','窗台離地',s.sill,s.est.sill)}${nIn('h','窗高',s.h,s.est.h)}</div>`;
   if(K==='opening')b+=`<div class="row">${nIn('h','開口高',s.h,s.est.h)}</div>`;
   if(!isNew)b+=`<div class="chips">${Object.entries(SKIND).map(([k,v])=>`<button class="chip" data-kk="${k}" style="${K===k?'background:'+SCOL[k]+';color:#fff':''}">${v}</button>`).join('')}${isD?'<span style="width:8px"></span>'+['U','D','L','R'].map(k=>{const d=s2w(k);return `<button class="chip" data-dd="${d}" style="${d===s.dir?ON:''}">${DIRA[k]}</button>`}).join(''):''}</div>
@@ -1090,8 +1113,9 @@ function segSheet(c,i,isNew){const s=c.steps[i];if(!s)return;s.est=s.est||{};sk.
     if(d.querySelector('#shPrev'))d.querySelector('#shPrev').onclick=()=>nav(-1);if(d.querySelector('#shNext'))d.querySelector('#shNext').onclick=()=>nav(1);
     d.querySelector('#shOk').onclick=()=>{const L=P3().last;if(K==='door'){L.door_h=s.h;L.door_t=s.t}if(K==='window'){L.win_sill=s.sill;L.win_h=s.h}save();hideSheet();if(isNew)checkAfter(c)};
     const q=x=>d.querySelector(x);
-    d.querySelectorAll('[data-dopt]').forEach(x=>x.onclick=()=>{skPush();const [dt,sw]=x.dataset.dopt.split('|');s.dt=dt;s.sw=+sw;syncLinks(s);save();skDraw();segSheet(c,i,isNew)});
+    d.querySelectorAll('[data-dopt]').forEach(x=>x.onclick=()=>{skPush();const [dt,sw]=x.dataset.dopt.split('|');s.dt=dt;s.sw=+sw;s.side=((s.sw&2)?1:-1)*orient(cPts(c));syncLinks(s);save();skDraw();segSheet(c,i,isNew)});
     if(q('#shMain'))q('#shMain').onclick=()=>{skPush();const S3=P3();S3.mainDoor=S3.mainDoor===s.id?null:s.id;save();skDraw();toast(S3.mainDoor?'已設為大門；按右邊 🧭 量大門朝向':'已取消大門');segSheet(c,i,isNew)};
+    if(q('#shFlip'))q('#shFlip').onclick=()=>{hideSheet(true);flipThru(c)};
     if(q('#shThru'))q('#shThru').onclick=()=>{const L=P3().last;L.door_h=s.h;L.door_t=s.t;hideSheet(true);sk.tool='draw';beginChain({anchor:{c:c.id,door:s.id},door:s})};
     if(q('#shBg'))q('#shBg').onclick=()=>{s.bulge=s.bulge==='in'?'out':'in';save();segSheet(c,i)};
     d.querySelectorAll('[data-kk]').forEach(x=>x.onclick=()=>{skPush();const L=P3().last;s.kind=x.dataset.kk;if(s.kind==='door'){s.h=s.h||L.door_h;s.t=s.t||L.door_t}if(s.kind==='window'){s.sill=s.sill||L.win_sill;s.h=s.h||L.win_h}save();segSheet(c,i)});
@@ -1480,7 +1504,7 @@ function renderSet(m){
     <div class="row">${f('switch_h','開關離地')}${f('ac_h','冷氣孔離地')}${f('panel_h','電箱離地')}</div></div>
     <div class="card"><h3>插座、開關預設量法</h3><div class="row"><div class="f"><label>離地量到</label><select data-setS="def_vref">${Object.entries(VREF).map(([k,v])=>`<option value="${k}" ${st.def_vref===k?'selected':''}>${v}</option>`).join('')}</select></div><div class="f"><label>離左量到</label><select data-setS="def_href">${Object.entries(HREF).map(([k,v])=>`<option value="${k}" ${st.def_href===k?'selected':''}>${v}</option>`).join('')}</select></div></div></div>
     <div class="card"><h3>舊版畫面</h3><p class="muted">之前一間一間填的表單還在這裡。</p><div class="row"><button class="b s" id="goRooms">房間表單</button><button class="b s" id="goPlan">舊平面示意</button></div><div class="row">${f('wall','舊版拼合用牆厚 cm')}</div></div>
-    <p class="muted">昇暉丈量 v4.4（12/20）　資料只存在這支手機，不會上傳。</p>`;
+    <p class="muted">昇暉丈量 v4.5（12/21）　資料只存在這支手機，不會上傳。</p>`;
   m.querySelectorAll('[data-setS]').forEach(i=>i.oninput=()=>{S.settings[i.dataset.setS]=i.value;save()});
   m.querySelectorAll('[data-set]').forEach(i=>i.oninput=()=>{S.settings[i.dataset.set]=+i.value;save()});
   $('#goRooms').onclick=()=>setTab('rooms');$('#goPlan').onclick=()=>setTab('plan');
